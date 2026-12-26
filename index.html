@@ -1,0 +1,1290 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#0b1120" />
+<title>韩国 68 小时街道级作战地图</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #0f172a;
+    --card: #162033;
+    --border: #263449;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #3b82f6;
+    --amber: #f59e0b;
+    --green: #22c55e;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%; height: 100dvh; width: 100%; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text);
+  }
+
+  /* ================= LAYOUT SHELL ================= */
+  .app {
+    display: flex; width: 100%; height: 100dvh; position: relative; overflow: hidden;
+  }
+
+  /* Map container */
+  #map-wrap {
+    flex: 1; position: relative; width: 100%; height: 100dvh; z-index: 1;
+  }
+  #map { width: 100%; height: 100%; background: #0d1526; }
+
+  /* ================= DESKTOP SIDEBAR (>= 820px) ================= */
+  #sheet {
+    width: 400px; min-width: 350px; max-width: 430px;
+    background: var(--panel); border-right: 1px solid #1e293b;
+    display: flex; flex-direction: column; height: 100dvh; z-index: 1000;
+    transition: transform .24s cubic-bezier(.22,1,.36,1), margin-left .22s ease;
+    order: -1;
+  }
+  #sheet.desk-collapsed { margin-left: -400px; }
+
+  .sheet-handle-area { display: none; }
+
+  .header {
+    padding: 12px 14px 9px; border-bottom: 1px solid #1e293b; background: #090e1a;
+  }
+  .header h1 { font-size: 15px; font-weight: 800; color: #f8fafc; margin-bottom: 2px; }
+  .header p { font-size: 11px; color: var(--muted); line-height: 1.38; }
+
+  .tabs {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;
+    padding: 8px 10px; background: var(--bg); border-bottom: 1px solid #1e293b;
+  }
+  .tab-btn {
+    border: 1px solid #334155; background: #1e293b; color: #cbd5e1;
+    padding: 6px 4px; border-radius: 7px; font-size: 11.5px; font-weight: 700;
+    cursor: pointer; text-align: center; line-height: 1.2; transition: all .14s;
+  }
+  .tab-btn:hover { background: #334155; color: #fff; }
+  .tab-btn.active { background: #2563eb; border-color: #60a5fa; color: #fff; box-shadow: 0 2px 8px rgba(37,99,235,0.35); }
+  .tab-btn.poi-tab { border-color: #b45309; background: #291c0a; color: #fde68a; }
+  .tab-btn.poi-tab.active { background: #d97706; border-color: #fcd34d; color: #fff; }
+  .tab-btn small { display: block; font-weight: 500; font-size: 9.5px; opacity: .88; margin-top: 1px; }
+
+  .zoom-bar {
+    display: flex; gap: 5px; padding: 7px 10px; background: #111827;
+    border-bottom: 1px solid #1e293b; flex-wrap: wrap; align-items: center;
+  }
+  .zbtn {
+    background: #1e293b; color: #fde68a; border: 1px solid #475569;
+    border-radius: 6px; padding: 4px 8px; font-size: 11px; cursor: pointer; font-weight: 700;
+    white-space: nowrap;
+  }
+  .zbtn:hover, .zbtn:active { background: #334155; color: #fff; }
+
+  .content {
+    flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 10px 11px calc(28px + var(--safe-bottom));
+  }
+
+  /* ================= CARDS ================= */
+  .day-banner {
+    background: linear-gradient(135deg, #1e293b, #172554);
+    border: 1px solid #334155; border-radius: 9px; padding: 9px 11px;
+    margin-bottom: 10px; font-size: 11.8px; line-height: 1.52; color: #e2e8f0;
+  }
+  .day-banner b { color: #93c5fd; }
+  .section-head {
+    font-size: 12px; font-weight: 800; color: #fbbf24;
+    margin: 13px 0 7px; padding-bottom: 4px; border-bottom: 1px dashed #334155;
+  }
+  .leg-pill {
+    display: flex; align-items: center; gap: 6px; margin: 4px 0 7px 8px;
+    padding: 5px 8px; border-radius: 6px; font-size: 11.2px; font-weight: 600; line-height: 1.35;
+  }
+  .leg-walk { background: rgba(34,197,94,0.14); border-left: 3px solid #22c55e; color: #bbf7d0; }
+  .leg-rail { background: rgba(56,189,248,0.12); border-left: 3px dashed #38bdf8; color: #bae6fd; }
+  .leg-bus  { background: rgba(168,85,247,0.14); border-left: 3px dashed #a855f7; color: #e9d5ff; }
+
+  .stop-card, .poi-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-left: 4px solid #38bdf8; border-radius: 9px;
+    padding: 9px 10px; margin-bottom: 6px; cursor: pointer; transition: background .14s, border-color .14s;
+  }
+  .stop-card:hover, .poi-card:hover { background: #1e2c45; border-color: #60a5fa; }
+  .stop-card .row1, .poi-card .ptop {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; flex-wrap: wrap;
+  }
+  .time-tag {
+    background: rgba(37,99,235,0.26); border: 1px solid rgba(96,165,250,0.45);
+    color: #93c5fd; font-size: 10.8px; font-weight: 800; padding: 2px 6px; border-radius: 5px;
+  }
+  .dwell { font-size: 10.8px; color: #fbbf24; font-weight: 700; }
+  .stop-card .title { font-size: 13px; font-weight: 800; color: #f8fafc; margin-bottom: 4px; line-height: 1.3; }
+  .stop-card .stn, .poi-card .pmeta {
+    display: inline-block; background: #0b1220; border: 1px solid #334155;
+    color: #6ee7b7; font-size: 10.8px; font-weight: 600; padding: 3px 6px;
+    border-radius: 5px; margin-bottom: 5px; line-height: 1.35;
+  }
+  .stop-card .desc, .poi-card .pdesc { font-size: 11.5px; color: #cbd5e1; line-height: 1.48; }
+  .stop-card .tip {
+    margin-top: 5px; font-size: 11px; color: #fde68a;
+    background: rgba(245,158,11,0.13); border-radius: 5px; padding: 4px 6px; line-height: 1.4;
+  }
+  .poi-card .pname { font-size: 12.6px; font-weight: 800; color: #fef3c7; }
+  .poi-card .pbadge { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 5px; white-space: nowrap; }
+
+  .card-actions {
+    display: flex; gap: 6px; margin-top: 7px; flex-wrap: wrap;
+  }
+  .act-btn {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: #0f172a; border: 1px solid #334155; color: #e2e8f0;
+    font-size: 10.8px; font-weight: 700; padding: 4px 8px; border-radius: 6px;
+    text-decoration: none; cursor: pointer;
+  }
+  .act-btn:active { background: #1e293b; }
+  .act-btn.naver { border-color: #16a34a; color: #86efac; }
+  .act-btn.gmap  { border-color: #3b82f6; color: #93c5fd; }
+
+  /* ================= FLOATING MAP CONTROLS ================= */
+  .desk-toggle-sb {
+    position: absolute; top: 12px; left: 52px; z-index: 900;
+    background: rgba(15,23,42,0.94); color: #f8fafc; border: 1px solid #475569;
+    border-radius: 7px; padding: 6px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+  }
+  .top-controls {
+    position: absolute; top: 12px; right: 12px; z-index: 900;
+    display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end;
+  }
+  .ctrl-btn {
+    background: rgba(15,23,42,0.94); color: #e2e8f0; border: 1px solid #475569;
+    border-radius: 7px; padding: 6px 9px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+  }
+  .ctrl-btn.active { background: #2563eb; border-color: #93c5fd; color: #fff; }
+  .ctrl-btn.poi-on { background: #b45309; border-color: #fcd34d; color: #fff; }
+
+  /* Floating GPS + Legend buttons */
+  .map-fab-stack {
+    position: absolute; right: 12px; bottom: 24px; z-index: 900;
+    display: flex; flex-direction: column; gap: 8px; align-items: flex-end;
+  }
+  .fab-btn {
+    background: rgba(15,23,42,0.95); color: #f8fafc; border: 1px solid #475569;
+    border-radius: 999px; height: 40px; padding: 0 13px;
+    font-size: 12px; font-weight: 800; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+  }
+  .fab-btn.gps-active { background: #1d4ed8; border-color: #93c5fd; color: #fff; }
+
+  .legend {
+    position: absolute; bottom: 14px; left: 12px; z-index: 900;
+    background: rgba(15,23,42,0.94); border: 1px solid #334155;
+    border-radius: 9px; padding: 7px 10px; font-size: 10.8px; line-height: 1.65;
+    max-width: calc(100vw - 90px); box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+  }
+  .legend h4 {
+    font-size: 11.2px; color: #f8fafc; cursor: pointer;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .l-line { display: inline-block; width: 20px; height: 0; vertical-align: 3px; margin-right: 6px; }
+  .l-box { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 6px; border: 1.5px solid #fff; }
+
+  /* ================= MOBILE TOP OVERLAY BAR (hidden on desktop) ================= */
+  .mob-top-bar { display: none; }
+
+  /* ================= MAP MARKER STYLES ================= */
+  .micro-label {
+    background: rgba(15,23,42,0.94); color: #fff; padding: 2px 6px; border-radius: 5px;
+    font-size: 10.5px; font-weight: 800; white-space: nowrap; border: 1.5px solid #fff;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.55);
+  }
+  .micro-label small { display: block; font-size: 9.2px; font-weight: 500; color: #fde68a; }
+  .num-dot {
+    width: 24px; height: 24px; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; border: 2px solid #fff;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.55);
+  }
+  .stop-pin {
+    background: rgba(15,23,42,0.94); color: #f8fafc; border-radius: 6px;
+    padding: 3px 6px; font-size: 10.5px; line-height: 1.25; white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.65);
+  }
+  .stop-pin .pt { color: #93c5fd; font-weight: 800; font-size: 9.6px; display: block; }
+  .stop-pin .pn { font-weight: 800; font-size: 11px; color: #fff; }
+  .stop-pin .ps { display: block; font-size: 9.3px; color: #6ee7b7; font-weight: 600; }
+  .edge-tag {
+    background: rgba(15,23,42,0.90); border-radius: 4px; padding: 1px 5px;
+    font-size: 9.8px; font-weight: 700; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,0.5);
+  }
+  .poi-diamond {
+    width: 13px; height: 13px; transform: rotate(45deg); border: 2px solid #fff;
+    box-shadow: 0 1px 5px rgba(0,0,0,0.65);
+  }
+  .poi-label {
+    background: rgba(15,23,42,0.88); color: #fde68a; border: 1px dashed rgba(251,191,36,0.75);
+    border-radius: 4px; padding: 1px 5px; font-size: 10px; font-weight: 700;
+    white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,0.5);
+  }
+  .gps-pulse {
+    width: 16px; height: 16px; border-radius: 50%; background: #3b82f6;
+    border: 3px solid #fff; box-shadow: 0 0 0 8px rgba(59,130,246,0.32);
+  }
+
+  /* Leaflet popup mobile comfort */
+  .leaflet-popup-content-wrapper { border-radius: 10px; padding: 2px; }
+  .leaflet-popup-content { margin: 10px 11px; }
+
+  /* ================= MOBILE RESPONSIVE (< 820px) ================= */
+  @media (max-width: 819px) {
+    .desk-toggle-sb, .top-controls { display: none !important; }
+    .leaflet-top.leaflet-left { top: 96px; left: 6px; }
+
+    /* Compact floating top bar over full-screen map */
+    .mob-top-bar {
+      display: flex; flex-direction: column; gap: 6px;
+      position: fixed; top: 0; left: 0; right: 0; z-index: 1050;
+      padding: calc(8px + var(--safe-top)) 8px 6px;
+      background: linear-gradient(180deg, rgba(9,14,26,0.92) 0%, rgba(9,14,26,0.68) 80%, rgba(9,14,26,0) 100%);
+      pointer-events: none;
+    }
+    .mob-scroll-row {
+      display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+      -webkit-overflow-scrolling: touch; pointer-events: auto; padding-bottom: 1px;
+    }
+    .mob-scroll-row::-webkit-scrollbar { display: none; }
+
+    .mpill {
+      flex: 0 0 auto; background: rgba(15,23,42,0.94); color: #e2e8f0;
+      border: 1px solid #334155; border-radius: 999px;
+      padding: 6px 11px; font-size: 12px; font-weight: 800; cursor: pointer;
+      white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    }
+    .mpill.active { background: #2563eb; border-color: #93c5fd; color: #fff; }
+    .mpill.poi { border-color: #d97706; color: #fde68a; background: rgba(45,28,8,0.94); }
+    .mpill.poi.active { background: #d97706; border-color: #fef08a; color: #fff; }
+
+    .mpill-sm {
+      flex: 0 0 auto; background: rgba(15,23,42,0.90); color: #fde68a;
+      border: 1px solid #475569; border-radius: 999px;
+      padding: 4px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
+      white-space: nowrap; box-shadow: 0 2px 5px rgba(0,0,0,0.35);
+    }
+    .mpill-sm.blue { color: #93c5fd; border-color: #3b82f6; }
+    .mpill-sm.on { background: #b45309; color: #fff; border-color: #fcd34d; }
+
+    /* Transform sidebar into 3-state Bottom Sheet */
+    #sheet {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      width: 100%; min-width: 100%; max-width: 100%;
+      height: 84dvh; border-right: none;
+      border-top: 1px solid #334155; border-radius: 16px 16px 0 0;
+      box-shadow: 0 -8px 28px rgba(0,0,0,0.65);
+      order: 2; margin-left: 0 !important;
+      z-index: 1100;
+    }
+    #sheet.state-peek { transform: translateY(calc(84dvh - 60px - var(--safe-bottom))); }
+    #sheet.state-half { transform: translateY(38dvh); }
+    #sheet.state-full { transform: translateY(0); }
+
+    #sheet .header, #sheet .tabs, #sheet .zoom-bar { display: none; }
+
+    .sheet-handle-area {
+      display: flex; flex-direction: column; align-items: center;
+      padding: 8px 14px 10px; background: #0b1222;
+      border-radius: 16px 16px 0 0; border-bottom: 1px solid #1e293b;
+      cursor: pointer; user-select: none; flex-shrink: 0;
+    }
+    .sheet-bar {
+      width: 38px; height: 4px; border-radius: 99px; background: #475569; margin-bottom: 7px;
+    }
+    .sheet-head-row {
+      width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .sheet-title {
+      font-size: 13.5px; font-weight: 800; color: #f8fafc;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .sheet-btns { display: flex; gap: 6px; flex-shrink: 0; }
+    .s-btn {
+      background: #1e293b; color: #93c5fd; border: 1px solid #334155;
+      border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 800;
+    }
+
+    /* Keep FABs & Legend cleanly above peek bar */
+    .map-fab-stack { bottom: calc(74px + var(--safe-bottom)); right: 10px; }
+    .legend {
+      bottom: calc(74px + var(--safe-bottom)); left: 10px;
+      padding: 6px 10px; font-size: 10.5px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- MOBILE FLOATING TOP BAR -->
+  <div class="mob-top-bar">
+    <div class="mob-scroll-row" id="mob-tabs">
+      <button class="mpill active" data-view="all" onclick="renderView('all')">全4天</button>
+      <button class="mpill" data-view="d0" onclick="renderView('d0')">周六晚·平泽</button>
+      <button class="mpill" data-view="d1" onclick="renderView('d1')">周日·首尔</button>
+      <button class="mpill" data-view="d2" onclick="renderView('d2')">周一·零工/边境</button>
+      <button class="mpill" data-view="d3" onclick="renderView('d3')">周二·边境/机场</button>
+      <button class="mpill poi" data-view="poi" onclick="renderView('poi')">📌 37备选地标</button>
+    </div>
+    <div class="mob-scroll-row">
+      <button class="mpill-sm on" id="m-poi-toggle" onclick="togglePois()">📌 备选:开</button>
+      <button class="mpill-sm blue" id="m-tile-toggle" onclick="cycleTile()">🗺 中文地图</button>
+      <button class="mpill-sm" onclick="zoomMicro('samri')">🔍平泽三里</button>
+      <button class="mpill-sm" onclick="zoomMicro('namguro')">🔍南九老4角</button>
+      <button class="mpill-sm" onclick="zoomMicro('gwanghwa')">🔍景福宫+集会</button>
+      <button class="mpill-sm" onclick="zoomMicro('guryong')">🔍九龙村</button>
+      <button class="mpill-sm" onclick="zoomMicro('imjingak')">🔍临津阁</button>
+    </div>
+  </div>
+
+  <!-- SIDEBAR (Desktop) / BOTTOM SHEET (Mobile) -->
+  <aside id="sheet" class="state-peek">
+    <!-- Mobile draggable/clickable handle -->
+    <div class="sheet-handle-area" onclick="cycleSheet()">
+      <div class="sheet-bar"></div>
+      <div class="sheet-head-row">
+        <div class="sheet-title" id="mob-sheet-title">📋 全4天行程（点此展开列表）</div>
+        <div class="sheet-btns">
+          <span class="s-btn" id="mob-sheet-btn">▲ 展开</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Desktop header -->
+    <div class="header">
+      <h1>韩国 68 小时街道级作战图（12/26–12/29）</h1>
+      <p>绿实线=真实步行 · 彩虚线=地铁/火车 · 菱形=37处备选参考地标</p>
+    </div>
+
+    <div class="tabs" id="desk-tabs">
+      <button class="tab-btn active" data-view="all" onclick="renderView('all')">全4天<small>全线总览</small></button>
+      <button class="tab-btn" data-view="d0" onclick="renderView('d0')">周六晚<small>平泽三里</small></button>
+      <button class="tab-btn" data-view="d1" onclick="renderView('d1')">周日全天<small>首尔环线</small></button>
+      <button class="tab-btn" data-view="d2" onclick="renderView('d2')">周一全天<small>零工→边境</small></button>
+      <button class="tab-btn" data-view="d3" onclick="renderView('d3')">周二白天<small>边境→机场</small></button>
+      <button class="tab-btn poi-tab" data-view="poi" onclick="renderView('poi')">📌 备选/周边<small>37处参考地标</small></button>
+    </div>
+
+    <div class="zoom-bar">
+      <span style="font-size:10px;color:#94a3b8;font-weight:700;">🔍 街道级特写:</span>
+      <button class="zbtn" onclick="zoomMicro('samri')">平泽三里巷</button>
+      <button class="zbtn" onclick="zoomMicro('namguro')">南九老4角</button>
+      <button class="zbtn" onclick="zoomMicro('gwanghwa')">景福宫+集会</button>
+      <button class="zbtn" onclick="zoomMicro('guryong')">九龙村</button>
+      <button class="zbtn" onclick="zoomMicro('imjingak')">临津阁边境</button>
+    </div>
+
+    <div class="content" id="panel"></div>
+  </aside>
+
+  <!-- MAP -->
+  <div id="map-wrap">
+    <div id="map"></div>
+
+    <button class="desk-toggle-sb" onclick="toggleDeskSidebar()" id="sb-btn">◀ 收起列表</button>
+
+    <div class="top-controls">
+      <button class="ctrl-btn poi-on" id="t-poi" onclick="togglePois()">📌 备选点：开</button>
+      <button class="ctrl-btn active" id="t-google" onclick="switchTile('google')">中文地图</button>
+      <button class="ctrl-btn" id="t-sat" onclick="switchTile('sat')">卫星中文</button>
+      <button class="ctrl-btn" id="t-osm" onclick="switchTile('osm')">OSM</button>
+    </div>
+
+    <div class="map-fab-stack">
+      <button class="fab-btn" id="gps-btn" onclick="locateMe()">📍 我的位置</button>
+    </div>
+
+    <div class="legend">
+      <h4 onclick="toggleLegend()">图例 <span id="lg-arrow">▴</span></h4>
+      <div id="lb" style="display:none;margin-top:4px;">
+        <div><span class="l-line" style="border-top:3.5px solid #22c55e"></span><b style="color:#86efac">绿实线</b> = 真实街道步行</div>
+        <div><span class="l-line" style="border-top:3px dashed #EF7C1C"></span><b style="color:#fdba74">橙虚线</b> = 地铁3号线</div>
+        <div><span class="l-line" style="border-top:3px dashed #00A84D"></span><b style="color:#6ee7b7">翠绿虚线</b> = 地铁2号线</div>
+        <div><span class="l-line" style="border-top:3px dashed #77C4A3"></span><b style="color:#99f6e4">青虚线</b> = 京义中央线(直达边境)</div>
+        <div><span class="l-line" style="border-top:3px dashed #0090D2"></span><b style="color:#7dd3fc">蓝虚线</b> = AREX / 火车</div>
+        <div><span class="l-line" style="border-top:3px dashed #A855F7"></span><b style="color:#d8b4fe">紫虚线</b> = 机场大巴 / 公交</div>
+        <div><span class="l-box" style="background:rgba(239,68,68,0.35);border-color:#ef4444"></span><b>高亮区</b> = 精确到巷子范围</div>
+        <div><span class="l-box" style="background:#f59e0b;border-color:#fff;transform:rotate(45deg);width:9px;height:9px;margin:0 7px 0 1px"></span><b style="color:#fde68a">菱形</b> = 37处备选参考地标</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const WALKS = {"w_pt_bus_to_samri": {"pts": [[36.990461, 127.087708], [36.99053, 127.087842], [36.990583, 127.087785], [36.99062, 127.08775], [36.990908, 127.087475], [36.990984, 127.087403], [36.991254, 127.087133], [36.991307, 127.087072], [36.991343, 127.087027], [36.991352, 127.087018], [36.991381, 127.086988], [36.990963, 127.086323], [36.99094, 127.086291], [36.990919, 127.086261], [36.991203, 127.085996], [36.991172, 127.085943], [36.99117, 127.08594], [36.991172, 127.085943], [36.991203, 127.085996], [36.991592, 127.085619], [36.99183, 127.085391], [36.991847, 127.085416], [36.991864, 127.085441], [36.991938, 127.085547], [36.992004, 127.085594], [36.992086, 127.085684], [36.992504, 127.085297], [36.992279, 127.084923], [36.992768, 127.084449]], "dist_m": 565, "walk_min": 7}, "w_ewha_to_yonsei": {"pts": [[37.556749, 126.945856], [37.556851, 126.945853], [37.5571, 126.945869], [37.557345, 126.945881], [37.558034, 126.945816], [37.558059, 126.945813], [37.558396, 126.945781], [37.558774, 126.945745], [37.559188, 126.945689], [37.559857, 126.945538], [37.559869, 126.945571], [37.559888, 126.945598], [37.559913, 126.945616], [37.559941, 126.945622], [37.559969, 126.945618], [37.560146, 126.945597], [37.560194, 126.945629], [37.56028, 126.945684], [37.561944, 126.947181], [37.561962, 126.947198], [37.562004, 126.947232], [37.56217, 126.946916], [37.562194, 126.946873], [37.562361, 126.946505], [37.562308, 126.946109], [37.562704, 126.946006], [37.563025, 126.945819], [37.563197, 126.946149], [37.563192, 126.946318], [37.563743, 126.946452], [37.563989, 126.946571], [37.564286, 126.946957], [37.563989, 126.946571], [37.563743, 126.946452], [37.563192, 126.946318], [37.563197, 126.946149], [37.563025, 126.945819], [37.563014, 126.945657], [37.563214, 126.945181], [37.563599, 126.944601], [37.563605, 126.944593], [37.563524, 126.944504], [37.563527, 126.944494], [37.563518, 126.944454], [37.562771, 126.943562], [37.562814, 126.94351], [37.562845, 126.943474], [37.562867, 126.943447], [37.562893, 126.943416], [37.562915, 126.94339], [37.562942, 126.943358], [37.562977, 126.943316], [37.56297, 126.943307], [37.562904, 126.943207], [37.562873, 126.943165], [37.562896, 126.94316], [37.562914, 126.943142], [37.563041, 126.943014], [37.563086, 126.943004], [37.563126, 126.94302], [37.563216, 126.943093], [37.563282, 126.94306], [37.563461, 126.942867], [37.563515, 126.942829], [37.563548, 126.942815], [37.563761, 126.942505], [37.563845, 126.942277], [37.563956, 126.941768], [37.563981, 126.941787], [37.564013, 126.941804], [37.564139, 126.941856], [37.564169, 126.941849], [37.564297, 126.941897], [37.564323, 126.941909], [37.564355, 126.941922], [37.56462, 126.942021], [37.564673, 126.942034], [37.564738, 126.942042], [37.565102, 126.942065], [37.565312, 126.942121], [37.565353, 126.942077], [37.565386, 126.942045], [37.565478, 126.941927], [37.565568, 126.941712], [37.565675, 126.941576], [37.565695, 126.94155], [37.565787, 126.941373], [37.565912, 126.941201], [37.565996, 126.940921], [37.566091, 126.940629], [37.566286, 126.940206], [37.566328, 126.940038], [37.566326, 126.939959], [37.566318, 126.939727], [37.566327, 126.939684], [37.56634, 126.939629], [37.566361, 126.93964], [37.566383, 126.939652], [37.566419, 126.93949], [37.566456, 126.939313], [37.566463, 126.939232], [37.566477, 126.939157], [37.566405, 126.939133], [37.566275, 126.939087], [37.566288, 126.939032], [37.566173, 126.938992], [37.565936, 126.938892], [37.565944, 126.938849], [37.565949, 126.938823], [37.565961, 126.938761], [37.565824, 126.938585], [37.565818, 126.93859], [37.565805, 126.938595], [37.565792, 126.938593], [37.565779, 126.938587], [37.565769, 126.938575], [37.565764, 126.938564], [37.565763, 126.938561], [37.56576, 126.938544], [37.565762, 126.938527], [37.565699, 126.938507]], "dist_m": 2294, "walk_min": 29}, "w_gbk_to_donghwa": {"pts": [[37.575869, 126.976829], [37.575869, 126.976829], [37.575858, 126.976829], [37.575809, 126.976826], [37.575495, 126.976812], [37.575429, 126.976809], [37.575407, 126.976805], [37.575368, 126.976797], [37.575336, 126.976791], [37.575306, 126.976785], [37.575254, 126.976781], [37.575141, 126.976773], [37.57503, 126.976765], [37.574882, 126.976752], [37.574767, 126.976902], [37.574132, 126.976899], [37.573887, 126.9769], [37.573392, 126.976897], [37.573203, 126.97692], [37.57294, 126.977012], [37.572033, 126.97705], [37.572016, 126.977051], [37.57153, 126.977066], [37.571435, 126.977069], [37.571139, 126.977063], [37.570461, 126.976976], [37.57042, 126.976943], [37.570412, 126.976902], [37.570397, 126.976902], [37.57028, 126.976901], [37.570242, 126.976901], [37.570215, 126.976914], [37.570134, 126.9769], [37.570107, 126.9769], [37.570046, 126.976901], [37.569995, 126.976854], [37.569957, 126.976823], [37.569998, 126.976724], [37.570016, 126.976514], [37.570032, 126.976238]], "dist_m": 723, "walk_min": 9}, "w_donghwa_to_md": {"pts": [[37.570032, 126.976238], [37.570016, 126.976514], [37.569998, 126.976724], [37.569957, 126.976823], [37.569995, 126.976854], [37.570046, 126.976901], [37.570046, 126.976949], [37.570047, 126.977058], [37.570049, 126.977208], [37.570051, 126.977351], [37.570023, 126.977406], [37.570002, 126.977462], [37.569849, 126.977352], [37.569615, 126.977502], [37.569457, 126.977536], [37.569426, 126.977595], [37.569382, 126.977593], [37.569349, 126.977589], [37.569305, 126.978409], [37.569256, 126.979169], [37.569223, 126.979168], [37.569054, 126.979149], [37.569028, 126.979145], [37.569022, 126.979286], [37.569018, 126.979412], [37.569009, 126.979529], [37.568969, 126.980049], [37.568924, 126.980493], [37.568887, 126.980994], [37.568885, 126.981029], [37.568881, 126.981113], [37.568838, 126.981109], [37.568803, 126.981102], [37.568289, 126.981214], [37.56789, 126.981333], [37.567396, 126.981414], [37.56722, 126.981503], [37.567173, 126.981503], [37.566722, 126.981565], [37.566728, 126.982632], [37.566631, 126.982629], [37.566506, 126.982621], [37.566298, 126.982603], [37.566222, 126.982596], [37.566085, 126.982587], [37.565973, 126.982578], [37.565881, 126.982568], [37.565879, 126.982735], [37.565794, 126.982722], [37.565552, 126.982684], [37.56545, 126.98266], [37.565421, 126.983537], [37.565429, 126.984189], [37.565201, 126.984238], [37.56498, 126.984467], [37.564675, 126.984796], [37.56385, 126.985114], [37.563974, 126.985764], [37.564062, 126.986007], [37.564089, 126.98608], [37.564191, 126.98634], [37.564259, 126.986488], [37.5643, 126.986559], [37.56408, 126.986711], [37.564036, 126.986742], [37.563971, 126.986787], [37.563959, 126.986795], [37.563904, 126.986833], [37.563774, 126.986924], [37.563532, 126.987139], [37.56345, 126.986957], [37.563163, 126.987167]], "dist_m": 1659, "walk_min": 21}, "w_guryong_walk": {"pts": [[37.486089, 127.059444], [37.486154, 127.059414], [37.486299, 127.059303], [37.486149, 127.059116], [37.485998, 127.058964], [37.484854, 127.058078], [37.484785, 127.058025], [37.485588, 127.057491], [37.486053, 127.05718], [37.486496, 127.056882], [37.486672, 127.056793], [37.486838, 127.056722], [37.487053, 127.056646], [37.488128, 127.056295], [37.489087, 127.055997], [37.489495, 127.055845], [37.489477, 127.055717], [37.489444, 127.055343], [37.488742, 127.053829], [37.488476, 127.054013], [37.488491, 127.054081], [37.488488, 127.054152], [37.488467, 127.054217], [37.48843, 127.05427], [37.488567, 127.054587], [37.48843, 127.05427], [37.488467, 127.054217], [37.488488, 127.054152], [37.488491, 127.054081], [37.488476, 127.054013], [37.488742, 127.053829], [37.489444, 127.055343], [37.489477, 127.055717], [37.489495, 127.055845], [37.489087, 127.055997], [37.488128, 127.056295], [37.487053, 127.056646], [37.486838, 127.056722], [37.486672, 127.056793], [37.486496, 127.056882], [37.486053, 127.05718], [37.485588, 127.057491], [37.484785, 127.058025], [37.483832, 127.059165], [37.483552, 127.059511], [37.482949, 127.060273], [37.482316, 127.061038], [37.482268, 127.061095], [37.481938, 127.061516], [37.48045, 127.063309], [37.479349, 127.064554], [37.479096, 127.064856], [37.478907, 127.065071], [37.478595, 127.064995], [37.478412, 127.065001], [37.478233, 127.065065], [37.478131, 127.065129], [37.477995, 127.065145], [37.477863, 127.065215], [37.477817, 127.065289], [37.477736, 127.065256], [37.47767, 127.065253], [37.477376, 127.065539], [37.477022, 127.065829], [37.476921, 127.065846], [37.476841, 127.065807], [37.476652, 127.065484], [37.476575, 127.065331], [37.476575, 127.065331]], "dist_m": 3140, "walk_min": 40}, "w_daerim_namguro": {"pts": [[37.492209, 126.895791], [37.492148, 126.895692], [37.492102, 126.895622], [37.491875, 126.895254], [37.491842, 126.895203], [37.491576, 126.894776], [37.491467, 126.894602], [37.490944, 126.893762], [37.490888, 126.893672], [37.490477, 126.893013], [37.490274, 126.892691], [37.490171, 126.892529], [37.490016, 126.892289], [37.489869, 126.892058], [37.489611, 126.891653], [37.489561, 126.891575], [37.489527, 126.891521], [37.488892, 126.890524], [37.48881, 126.890394], [37.488403, 126.889756], [37.488111, 126.889298], [37.488015, 126.889147], [37.487886, 126.888974], [37.487798, 126.888859], [37.487577, 126.888592], [37.487335, 126.888347], [37.487077, 126.888118], [37.486268, 126.887432], [37.485834, 126.887061], [37.485729, 126.886972], [37.485194, 126.886548], [37.485298, 126.886457]], "dist_m": 1154, "walk_min": 15}, "w_namguro_garibong": {"pts": [[37.485298, 126.886457], [37.485194, 126.886548], [37.485154, 126.886514], [37.485096, 126.886461], [37.485051, 126.886414], [37.484991, 126.886339], [37.484896, 126.886077], [37.484152, 126.886419], [37.483688, 126.886628], [37.483413, 126.886767], [37.48321, 126.886889], [37.482796, 126.887158], [37.48275, 126.887185], [37.482684, 126.887195], [37.482624, 126.887188], [37.482515, 126.887153], [37.48245, 126.887132], [37.482404, 126.887108]], "dist_m": 366, "walk_min": 5}, "w_imjingang_walk": {"pts": [[37.88868, 126.747786], [37.888665, 126.748012], [37.888778, 126.748018], [37.888874, 126.746942], [37.888926, 126.746355], [37.888983, 126.745713], [37.889014, 126.745409], [37.889072, 126.744844], [37.889086, 126.744735], [37.889103, 126.744593], [37.889151, 126.744214], [37.889099, 126.744131], [37.889075, 126.744062], [37.889091, 126.7439], [37.889121, 126.743737], [37.889253, 126.742872], [37.889474, 126.741805], [37.889515, 126.741654], [37.889672, 126.741154], [37.889772, 126.741048], [37.889795, 126.740974], [37.889878, 126.740349], [37.889883, 126.740324]], "dist_m": 730, "walk_min": 9}};
+
+const isMobile = () => window.innerWidth < 820;
+
+const map = L.map('map', { zoomControl: true, tap: true }).setView([37.50, 126.95], 10);
+const tiles = {
+  google: L.tileLayer('https://mt1.google.com/vt/lyrs=m&hl=zh-CN&x={x}&y={y}&z={z}', { maxZoom: 19, attribution: 'Google 中文' }),
+  sat:    L.tileLayer('https://mt1.google.com/vt/lyrs=y&hl=zh-CN&x={x}&y={y}&z={z}', { maxZoom: 19, attribution: 'Google 卫星' }),
+  osm:    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: 'OSM' })
+};
+let curTileKey = 'google';
+let curTile = tiles.google.addTo(map);
+
+function switchTile(k) {
+  map.removeLayer(curTile);
+  curTileKey = k;
+  curTile = tiles[k].addTo(map);
+  ['google','sat','osm'].forEach(id => {
+    const el = document.getElementById('t-' + id);
+    if (el) el.classList.toggle('active', id === k);
+  });
+  const mbtn = document.getElementById('m-tile-toggle');
+  if (mbtn) mbtn.textContent = k === 'google' ? '🗺 中文地图' : (k === 'sat' ? '🛰 卫星中文' : '🗺 OSM');
+}
+
+function cycleTile() {
+  const order = ['google', 'sat', 'osm'];
+  switchTile(order[(order.indexOf(curTileKey) + 1) % order.length]);
+}
+
+function toggleDeskSidebar() {
+  const sb = document.getElementById('sheet');
+  sb.classList.toggle('desk-collapsed');
+  document.getElementById('sb-btn').textContent = sb.classList.contains('desk-collapsed') ? '▶ 展开列表' : '◀ 收起列表';
+  setTimeout(() => map.invalidateSize(), 240);
+}
+
+function toggleLegend() {
+  const b = document.getElementById('lb');
+  const open = b.style.display === 'none';
+  b.style.display = open ? 'block' : 'none';
+  document.getElementById('lg-arrow').textContent = open ? '▾' : '▴';
+}
+// Desktop defaults legend open; mobile defaults collapsed so map stays clean
+if (!isMobile()) {
+  document.getElementById('lb').style.display = 'block';
+  document.getElementById('lg-arrow').textContent = '▾';
+}
+
+/* ================= MOBILE 3-STATE BOTTOM SHEET ================= */
+let sheetState = 'peek'; // 'peek' | 'half' | 'full'
+function setSheetState(st) {
+  sheetState = st;
+  const sh = document.getElementById('sheet');
+  sh.classList.remove('state-peek', 'state-half', 'state-full');
+  sh.classList.add('state-' + st);
+  const btn = document.getElementById('mob-sheet-btn');
+  if (btn) btn.textContent = st === 'peek' ? '▲ 展开' : (st === 'half' ? '▲ 全屏' : '▼ 收起');
+}
+function cycleSheet() {
+  if (!isMobile()) return;
+  if (sheetState === 'peek') setSheetState('half');
+  else if (sheetState === 'half') setSheetState('full');
+  else setSheetState('peek');
+}
+
+// Touch swipe support on sheet handle
+(() => {
+  const handle = document.querySelector('.sheet-handle-area');
+  let startY = 0;
+  handle.addEventListener('touchstart', e => { startY = e.touches[0].clientY; }, { passive: true });
+  handle.addEventListener('touchend', e => {
+    const dy = e.changedTouches[0].clientY - startY;
+    if (Math.abs(dy) < 28) return;
+    e.preventDefault();
+    if (dy < 0) setSheetState(sheetState === 'peek' ? 'half' : 'full');
+    else setSheetState(sheetState === 'full' ? 'half' : 'peek');
+  }, { passive: false });
+})();
+
+/* ================= GPS LIVE LOCATION ================= */
+let gpsMarker = null, gpsCircle = null;
+function locateMe() {
+  const btn = document.getElementById('gps-btn');
+  if (!navigator.geolocation) { alert('当前浏览器不支持 GPS 定位'); return; }
+  btn.textContent = '📡 定位中...';
+  navigator.geolocation.getCurrentPosition(pos => {
+    const lat = pos.coords.latitude, lon = pos.coords.longitude, acc = pos.coords.accuracy;
+    if (gpsMarker) map.removeLayer(gpsMarker);
+    if (gpsCircle) map.removeLayer(gpsCircle);
+    gpsCircle = L.circle([lat, lon], { radius: Math.min(acc, 120), color: '#3b82f6', fillOpacity: 0.14, weight: 1.5 }).addTo(map);
+    gpsMarker = L.marker([lat, lon], {
+      icon: L.divIcon({ className: '', html: '<div class="gps-pulse"></div>', iconSize: [16,16], iconAnchor: [8,8] }),
+      zIndexOffset: 999
+    }).bindPopup('<b>📍 你当前的位置</b><br/><span style="font-size:11px">精度约 ' + Math.round(acc) + ' 米</span>').addTo(map);
+    map.flyTo([lat, lon], 15, { duration: 0.7 });
+    btn.textContent = '📍 已定位';
+    btn.classList.add('gps-active');
+  }, err => {
+    btn.textContent = '📍 我的位置';
+    alert('无法获取定位（请检查浏览器定位权限）：' + err.message);
+  }, { enableHighAccuracy: true, timeout: 10000 });
+}
+
+/* ================= NAVIGATION LINKS HELPER ================= */
+function navLinksHtml(lat, lon, label) {
+  const enc = encodeURIComponent(label);
+  const gUrl = `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
+  const nUrl = `https://map.naver.com/v5/search/${enc}?c=${lon},${lat},15,0,0,0,dh`;
+  return `
+    <div class="card-actions" onclick="event.stopPropagation()">
+      <a class="act-btn naver" href="${nUrl}" target="_blank" rel="noopener">🗺 Naver Map</a>
+      <a class="act-btn gmap" href="${gUrl}" target="_blank" rel="noopener">📍 Google 定位</a>
+    </div>`;
+}
+
+const MICRO_ZONES = {
+  samri: {
+    center: [36.9926, 127.0850], zoom: 17, days: ["all","d0"],
+    poly: [
+      [36.9942, 127.0835], // 北：通北地下车道南口
+      [36.9940, 127.0856], // 东北：平泽路
+      [36.9916, 127.0861], // 东南：平泽站1号口北侧 平泽路57街口
+      [36.9914, 127.0840]  // 西南：贴京釜线铁轨 通北路57街
+    ],
+    color: "#a855f7",
+    title: "🟣 平泽三里·玻璃房精确巷区（평택1구역 · 250m×150m）",
+    sub: "核心主巷：통복로32번길（平泽站1号口左转100米进平泽路57街即到）",
+    pins: [
+      { lat: 36.99280, lon: 127.08450, text: "🔴 玻璃房核心主巷", sub: "통복로32번길（残留30–40家）", color: "#ec4899" },
+      { lat: 36.99117, lon: 127.08594, text: "🚉 平泽站 1 号出口", sub: "出站左转走300m(4分)即进巷", color: "#38bdf8" },
+      { lat: 36.99047, lon: 127.08770, text: "🚌 平泽市外客运站", sub: "8864大巴终点，走565m(7分)", color: "#a855f7" }
+    ]
+  },
+  namguro: {
+    center: [37.4852, 126.8865], zoom: 17, days: ["all","d1","d2"],
+    poly: [
+      [37.4859, 126.8855],
+      [37.4859, 126.8874],
+      [37.4844, 126.8874],
+      [37.4844, 126.8855]
+    ],
+    color: "#eab308",
+    title: "🟡 南九老零工市场·最密集 200 米十字路口",
+    sub: "도림로 × 구로동로 交叉口（04:40–05:30 最猛，过北侧3街/南侧1街就变稀）",
+    pins: [
+      { lat: 37.48557, lon: 126.88671, text: "5号出口：韩国工人+冬季暖棚", sub: "有热饭车", color: "#f59e0b" },
+      { lat: 37.48503, lon: 126.88688, text: "2号出口路边：约10辆面包车排队挑人", sub: "05:00–05:30 上车最高峰", color: "#ef4444" },
+      { lat: 37.48502, lon: 126.88596, text: "4号出口+旧韩亚银行角：中国工人最密", sub: "50–80米核心聚集段", color: "#22c55e" },
+      { lat: 37.48465, lon: 126.88613, text: "3号出口：往加里峰市场方向", sub: "南走366m(5分)吃普通话早饭", color: "#38bdf8" }
+    ]
+  },
+  gwanghwa: {
+    center: [37.5730, 126.9766], zoom: 16, days: ["all","d1"],
+    poly: [
+      [37.5712, 126.9756],
+      [37.5712, 126.9776],
+      [37.5686, 126.9776],
+      [37.5686, 126.9756]
+    ],
+    color: "#ef4444",
+    title: "🔴 周日 11:00–13:00 万人实时弹劾集会区",
+    sub: "东和免税店前（光化门站6号口）· 距景福宫光化门南走723m(9分)",
+    pins: [
+      { lat: 37.57590, lon: 126.97685, text: "🏯 景福宫·光化门正门", sub: "11:00 皇家守门将换岗", color: "#f97316" },
+      { lat: 37.56973, lon: 126.97621, text: "📢 东和免税店前万人集会核心", sub: "周日 11:00–13:00 警方报备1万人", color: "#ef4444" }
+    ]
+  },
+  guryong: {
+    center: [37.4810, 127.0610], zoom: 15, days: ["all","d1"],
+    poly: [
+      [37.4805, 127.0608],
+      [37.4805, 127.0672],
+      [37.4750, 127.0672],
+      [37.4750, 127.0608]
+    ],
+    color: "#f97316",
+    title: "🟠 九龙村板房区（最后78户未搬迁）",
+    sub: "隔一条良才大道正对 Tower Palace 顶级豪宅",
+    pins: [
+      { lat: 37.48827, lon: 127.05479, text: "🏙️ Tower Palace 顶级豪宅", sub: "抬头仰视对照点", color: "#38bdf8" },
+      { lat: 37.47684, lon: 127.06492, text: "🏚️ 九龙村公共主路", sub: "走主路不进私院，日落前撤", color: "#f97316" }
+    ]
+  },
+  imjingak: {
+    center: [37.8935, 126.7375], zoom: 15, days: ["all","d2","d3"],
+    poly: [
+      [37.9015, 126.7270],
+      [37.9015, 126.7450],
+      [37.8860, 126.7450],
+      [37.8860, 126.7270]
+    ],
+    color: "#10b981",
+    title: "🟢 临津阁 + 跨江和平缆车 + 格里夫斯营（民统线）",
+    sub: "单点深度逛朝韩边境，不再跟金浦两头折返跑！",
+    pins: [
+      { lat: 37.88950, lon: 126.74020, text: "🚂 临津阁 / 自由之桥 / 断轨火车", sub: "和平缆车南站起点", color: "#10b981" },
+      { lat: 37.89842, lon: 126.73169, text: "🪖 格里夫斯营（退役美军营）", sub: "缆车跨临津江进民统线（周二开，带护照）", color: "#22c55e" }
+    ]
+  }
+};
+
+const STOPS = {
+  // --- DAY 0: 周六晚 12/26 ---
+  icn_in: {
+    day:"d0", seq:"0-1", lat:37.4496, lon:126.4521, color:"#38bdf8",
+    time:"周六 18:35–19:50", dwell:"出关+存箱 75分",
+    name:"仁川机场落地 & 3楼存大箱",
+    station:"🚌 T1 1楼 9A站台 / T2 B1 41号站台（8864路大巴）",
+    desc:"T1 3楼西侧13号门内 N 柜台旁 ZIMCARRY 24H 全天可存箱（大箱¥50/天）。1楼 4/7/8/9/11 号门 24H 售票机切中文买票（4号门人工窗开到 01:30）。",
+    tip:"T1 8864(9A-1站台)末班 23:30(深夜¥110)；若错过坐 T1 6A-2 深夜大巴 N6002(00:00/00:30/01:00/01:40 ¥85)直达弘大/光化门！",
+    legType:"bus", legText:"🚌 坐 8864 机场大巴直达终点 · 约 1小时45分 · ¥92"
+  },
+  pt_bus: {
+    day:"d0", seq:"0-2", lat:36.99047, lon:127.08770, color:"#a855f7",
+    time:"周六 21:45 下车", dwell:"下车步行出发",
+    name:"平泽市外客运站 → 经平泽站1号口",
+    station:"🚉 平泽市外客运站（평택시외버스터미널）",
+    desc:"8864 大巴终点站下车，往西穿过平泽站前广场到 1 号出口，左转 100 米进平泽路57街。",
+    tip:"点击顶部「🔍平泽三里巷」可直接放大到 Zoom 17 看真实步行路线！",
+    legType:"walk", legText:"🚶 真实街道步行 565 米（约 7 分钟）→ 进平泽三里玻璃房主巷"
+  },
+  pt_samri: {
+    day:"d0", seq:"0-3", lat:36.99280, lon:127.08450, color:"#ec4899",
+    time:"周六 21:55–22:25", dwell:"穿巷走看 25分",
+    name:"平泽三里·老玻璃房街（통복로32번길）",
+    station:"📍 围合范围：평택로 × 평택로57번길 × 통복로57번길 × 通北地下车道",
+    desc:"2026 年底首都圈仅存未拆的旧式玻璃房集结地（约 30–40 家残留，南北 250m × 东西 150m）。穿行主巷通北路32街一圈看清全貌，当晚直接住平泽站旁酒店（¥250–350，睡足 8 小时）。",
+    tip:"有警察巡逻与 CCTV，严禁举手机拍店内或人脸。周日早 07:35 从平泽站坐火车北上进首尔！",
+    legType:"rail", legText:"🚆 周日 07:35 平泽站坐 ITX/无穷花号（55分 ¥30）→ 首尔站 → 地铁2号线到梨大站（约 15分 ¥8）"
+  },
+
+  // --- DAY 1: 周日全天 12/27 ---
+  ewha_yonsei: {
+    day:"d1", seq:"1-1", lat:37.56434, lon:126.94689, color:"#10b981",
+    time:"周日 08:45–09:20", dwell:"快看校园 35分",
+    name:"① 梨花女大（ECC下沉峡谷）+ 顺瞄延世大正门",
+    station:"🚇 2号线 梨大站 2/3号口（就是你模糊记得的“延世大旁边那个大”！）",
+    desc:"梨花女大就在西大门刑务所旁边仅 1.4 公里！看著名下沉建筑 ECC 校园主轴 25 分钟；若想顺瞄延世大，往西走 10 分钟即达延世大正门。",
+    tip:"如果不想走太赶，也可以跳过延世大，09:20 从梨大正门直接 Uber/打车 6 分钟（¥25）到西大门刑务所，正好踩 09:30 开门第一波！",
+    legType:"bus", legText:"🚕 打车 6 分钟（¥25）或公交 7024/7737 10 分钟 → 西大门刑务所"
+  },
+  seodaemun: {
+    day:"d1", seq:"1-2", lat:37.57454, lon:126.95632, color:"#ef4444",
+    time:"周日 09:30–10:15", dwell:"开门第一波 45分",
+    name:"② 西大门刑务所历史馆（09:30 开门进！）",
+    station:"🚇 3号线 独立门站 5号口（步行 3 分钟）",
+    desc:"按你要求早晨一开门就进！¥15，馆内自带简体中文展板。完整保留真实政治犯红砖牢房、地下拷问室、单人黑牢、隔离放风场和死刑场，干货极足。",
+    tip:"10:15 出馆，坐 3 号线仅 1 站即到景福宫站！",
+    legType:"rail", legText:"🚇 地铁 3 号线（独立门站 → 景福宫站 · 仅 1 站 / 3 分钟 · ¥8）"
+  },
+  gyeongbokgung: {
+    day:"d1", seq:"1-3", lat:37.57590, lon:126.97685, color:"#f97316",
+    time:"周日 10:25–11:05", dwell:"宫内+换岗 40分",
+    name:"③ 景福宫（周日开！顺看 11:00 光化门换岗）",
+    station:"🚇 3号线 景福宫站 5号口（出站即达）",
+    desc:"就在万人集会开场前的黄金 40 分钟！门票 ¥15，走主轴看勤政殿与北岳山背景，11:00 整在光化门广场看皇家守门将换岗仪式——紧接着过一条马路就是 11:00 万人现代政治抗议，古今同框！",
+    tip:"看完 11:00 换岗直接向南步行过去。",
+    legType:"walk", legText:"🚶 真实街道步行 723 米（约 9 分钟）→ 光化门南口东和免税店"
+  },
+  gwanghwamun: {
+    day:"d1", seq:"1-4", lat:37.56973, lon:126.97621, color:"#ef4444",
+    time:"周日 11:15–11:55", dwell:"围观 40分",
+    name:"④ 光化门 · 东和免税店前（1万人实时集会）",
+    station:"🚇 5号线 光化门站 6号口（警方报备 11:00–13:00）",
+    desc:"2026年12月大法院院长弹劾风暴实时万人场。外围观察动员组织，用 Papago 摄像头扫横幅秒看懂中文。",
+    tip:"外国人严禁越警戒线、举牌或近拍激动人群正脸。",
+    legType:"walk", legText:"🚶 真实街道步行 1,659 米（约 21 分钟）→ 明洞圣堂"
+  },
+  myeongdong: {
+    day:"d1", seq:"1-5", lat:37.56316, lon:126.98716, color:"#ef4444",
+    time:"周日 12:15–12:45", dwell:"看10分+午饭15分",
+    name:"⑤ 明洞圣堂 + 快吃午饭",
+    station:"🚇 2号线 乙支路入口站 5号口 / 4号线 明洞站",
+    desc:"斜坡下看一眼 1987 抗争地标（10 分钟），旁边中文点餐机 15 分钟解决午饭。",
+    tip:"不磨蹭，吃完立刻南下汉南洞与九龙村。",
+    legType:"bus", legText:"🚌 公交 405/421 或地铁 4转6号线（约 25 分钟 · ¥8）→ 汉江镇站"
+  },
+  hannam: {
+    day:"d1", seq:"1-6", lat:37.53936, lon:127.00422, color:"#f97316",
+    time:"周日 13:10–13:35", dwell:"走看 25分",
+    name:"⑥ 汉南洞（原总统官邸坡道外围）",
+    station:"🚇 6号线 汉江镇站 2号口（走 8 分钟）",
+    desc:"看韩国顶豪山坡格局与 2025 抓捕总统拉满铁丝网的坡道对峙路口。",
+    tip:"正常走人行道即可，勿拍哨岗。",
+    legType:"rail", legText:"🚇 地铁 6号线→水仁盆唐线 过汉江 → 九龙站 4号口（约 35 分钟 · ¥9）"
+  },
+  guryong: {
+    day:"d1", seq:"1-7", lat:37.47684, lon:127.06492, color:"#f97316",
+    time:"周日 14:10–15:05", dwell:"塔宫+九龙村 55分",
+    name:"⑦ Tower Palace 仰视 → 九龙村主路",
+    station:"🚇 水仁盆唐线 九龙站 4号口（步行往返约 2–3km）",
+    desc:"先抬头看韩国顶豪地标 Tower Palace，再穿过良才大道看九龙村最后 78 户烧焦与留守板房（2027 上半年彻底拆完）。",
+    tip:"看完绝不在江南干耗！直接坐地铁一路向西，沿途顺路玩进南九老！",
+    legType:"rail", legText:"🚇 水仁盆唐线→宣陵转 2号线 一路向西 → 新林站（约 32 分钟 · ¥9）"
+  },
+  sillim_mullae: {
+    day:"d1", seq:"1-8", lat:37.51419, lon:126.89743, color:"#00A84D",
+    time:"周日 15:45–17:50", dwell:"沿途顺路 2 选 1/2",
+    name:"⑧ 江南→南九老顺路彩蛋：新林考试院巷 / 文来洞铁工酒吧巷",
+    station:"🚇 2号线 新林站（考试院+纯大肠城）→ 2号线 文来站 7号口（铁工所夜晚酒吧）",
+    desc:"彻底解决去南九老路上的空白！新林洞就在 2 号线正路上（看旧考公宿舍巷+一层30家铁板炒大肠）；再坐 4 站到文来洞，17:00 后破旧铁工厂卷帘门一拉、红霓虹亮起变身隐藏酒吧迷宫！",
+    tip:"文来洞距离大林站仅 2 站（4 分钟），极其顺路！",
+    legType:"rail", legText:"🚇 地铁 2 号线（文来站 → 大林站 12号口 · 仅 2 站 / 4 分钟 · ¥8）"
+  },
+  daerim_spa: {
+    day:"d1", seq:"1-9", lat:37.49087, lon:126.89369, color:"#eab308",
+    time:"周日 18:00–20:45", dwell:"大林夜街+顺路汗蒸",
+    name:"⑨ 大林中央市场周日夜高峰 + 顺路九老汗蒸 → 睡南九老",
+    station:"🚇 2/7号线 大林站 12号口 → 步行 1.15km(15分)到南九老站",
+    desc:"周日晚大林中央市场最猛（周末 8 万人流，全普通话招牌与东北烤串/大油条/凉皮，20 分钟吃爽热晚饭）；接着有空顺路去旁边 1 号线九老站 **Utopia / 海洋汗蒸（¥70–75）** 泡汤蒸 1 小时，21:00 回南九老站旁酒店睡满 **7.5 小时**！",
+    tip:"周日晚把汗蒸蒸完直接睡觉，比周一凌晨再去更从容！",
+    legType:"walk", legText:"🚶 步行 1,154 米（15 分钟）或 7 号线 1 站 → 南九老站旁酒店过夜"
+  },
+
+  // --- DAY 2: 周一全天 12/28 ---
+  namguro_dawn: {
+    day:"d2", seq:"2-1", lat:37.48530, lon:126.88640, color:"#eab308",
+    time:"周一 04:40–05:15", dwell:"零工20分+早饭10分",
+    name:"① 南九老零工市场（4角精准站位）+ 加里峰 10 分早饭",
+    station:"🚇 7号线 南九老站 2 / 4 / 5 号口交叉口（点击顶部「🔍南九老招工4角」看特写！）",
+    desc:"精确看这 200 米十字路口：5 号口韩国工人暖棚 → 2 号口路边 10 辆面包车排队挑人 → 4 号口旧韩亚银行角中国籍工人最密！看 15–20 分钟即撤，往南步行 366 米（5 分钟）到加里峰市场讲普通话 10 分钟吃早饭。",
+    tip:"吃完回酒店补觉到 09:00（彻底不赶 9 号线早高峰！）。",
+    legType:"rail", legText:"🚇 10:00 退房坐 2 号线（大林→弘大入口 · 约 18 分钟 · ¥8）"
+  },
+  hongdae_mid: {
+    day:"d2", seq:"2-2", lat:37.55727, lon:126.92382, color:"#00A84D",
+    time:"周一 10:30–13:00", dwell:"首尔最后自由补逛",
+    name:"② 弘大（京义中央线发车枢纽 · 顺逛+午饭）",
+    station:"🚇 2号线 / 京义中央线 弘大入口站（直接在此一站式北上边境，零换乘！）",
+    desc:"不用赶场！在弘大/延南洞自由吃午饭、逛街看韩国年轻人生态，然后直接在弘大入口站换乘 **京义中央线** 一路向北开进朝韩边境！",
+    tip:"单点直达、绝不折返！京义中央线每约 15–20 分钟一班直达汶山站，全中文报站。",
+    legType:"rail", legText:"🚆 京义中央线（弘大入口站 → 汶山站 · 一条线直达 55 分钟 · ¥11）"
+  },
+  munsan_stay: {
+    day:"d2", seq:"2-3", lat:37.85445, lon:126.78790, color:"#10b981",
+    time:"周一 14:30 入住", dwell:"边境小镇慢待半天+过夜",
+    name:"③ 单点驻扎朝韩边境：坡州·汶山（DMZ Stay 民宿）",
+    station:"🚆 京义中央线 汶山站（문산역 · 民宿老板全英文可接站）",
+    desc:"不再金浦/坡州两头折返跑！周一早点到达汶山边境小镇，入住离临津阁仅 1.8 公里的「The Guesthouse DMZ Stay」（¥310–350），傍晚悠闲走到临津江边看日落和铁丝网，零下寂静的边境夜晚好好休息。",
+    tip:"零韩语无忧：这家老板主打外国独行客，全英文沟通+帮忙叫车/接站。",
+    legType:"bus", legText:"🚕 周二 08:45 从民宿打车/坐 058 路（5 分钟）→ 临津阁"
+  },
+
+  // --- DAY 3: 周二白天 12/29（18:00 飞洛杉矶） ---
+  imjingak_d3: {
+    day:"d3", seq:"3-1", lat:37.88950, lon:126.74020, color:"#10b981",
+    time:"周二 08:50–11:15", dwell:"深度逛边境 2.5小时",
+    name:"① 临津阁 + 跨临津江和平缆车 + 格里夫斯营（周二全开！）",
+    station:"🚆 临津江站（步行 730m / 9分）或 058 路直达",
+    desc:"在同一个边境片区把最硬核的一次看完：自由之桥、布满弹孔的京义线断轨蒸汽机车，**坐和平缆车直接跨过临津江飞进民统线**（必带护照原件！），实地参观离三八线仅 2 公里的退役美军基地「格里夫斯营」！",
+    tip:"如果更想拿望远镜看对岸 2 公里朝鲜村庄，也可以从临津阁打 Uber 25 分钟去乌头山统一展望台（二选一，不赶场）。",
+    legType:"rail", legText:"🚆 11:30 从汶山站坐京义中央线 → 数码媒体城(DMC)转 AREX → 仁川机场（全轨道约 1h50m · ¥25）"
+  },
+  icn_out: {
+    day:"d3", seq:"3-2", lat:37.4496, lon:126.4521, color:"#38bdf8",
+    time:"周二 13:45 稳到机场", dwell:"取箱值机 · 18:00起飞",
+    name:"② 仁川机场 → 3楼取大箱 → 18:00 飞洛杉矶",
+    station:"✈️ AREX 仁川国际机场 T1 / T2 站（全轨道 0 堵车）",
+    desc:"留足 4 小时充裕缓冲，从容取回周六寄存的大行李箱、安检值机飞洛杉矶。",
+    tip:"彻底告别赶车焦虑。",
+    legType:"", legText:""
+  }
+};
+
+const EDGES = [
+  // Day 0
+  { day:"d0", mode:"bus",  color:"#a855f7", pts:[[37.4496,126.4521],[37.18,126.86],[36.99047,127.08770]], label:"🚌 8864大巴 1h45m · ¥92" },
+  { day:"d0", mode:"walk", color:"#22c55e", walkKey:"w_pt_bus_to_samri", label:"🚶 走 565m · 7分" },
+  { day:"d0", mode:"rail", color:"#0052A4", pts:[[36.99158,127.08626],[37.265,127.00],[37.5548,126.9722],[37.55675,126.94590]], label:"🚆 ITX/无穷花 55分+2号线" },
+
+  // Day 1
+  { day:"d1", mode:"walk", color:"#22c55e", walkKey:"w_ewha_to_yonsei", label:"🚶 梨大→延世 走29分(可选)" },
+  { day:"d1", mode:"bus",  color:"#a855f7", pts:[[37.56434,126.94689],[37.57454,126.95632]], label:"🚕 打车 6分 · ¥25" },
+  { day:"d1", mode:"rail", color:"#EF7C1C", pts:[[37.57454,126.95632],[37.57590,126.97685]], label:"🚇 3号线 1站 · 3分" },
+  { day:"d1", mode:"walk", color:"#22c55e", walkKey:"w_gbk_to_donghwa", label:"🚶 走 723m · 9分" },
+  { day:"d1", mode:"walk", color:"#22c55e", walkKey:"w_donghwa_to_md",  label:"🚶 走 1.66km · 21分" },
+  { day:"d1", mode:"bus",  color:"#CD7C2F", pts:[[37.56316,126.98716],[37.53936,127.00422]], label:"🚌/🚇 约25分" },
+  { day:"d1", mode:"rail", color:"#F5A200", pts:[[37.53936,127.00422],[37.515,127.035],[37.48607,127.05938]], label:"🚇 6转水仁盆唐线 35分" },
+  { day:"d1", mode:"walk", color:"#22c55e", walkKey:"w_guryong_walk",   label:"🚶 塔宫↔九龙村 走3.1km" },
+  { day:"d1", mode:"rail", color:"#00A84D", pts:[[37.48607,127.05938],[37.504,127.049],[37.498,127.028],[37.48517,126.92963],[37.51419,126.89743],[37.49087,126.89369]], label:"🚇 2号线一路向西（经新林→文来→大林）" },
+  { day:"d1", mode:"walk", color:"#22c55e", walkKey:"w_daerim_namguro", label:"🚶 大林→南九老 走1.15km/15分" },
+
+  // Day 2
+  { day:"d2", mode:"walk", color:"#22c55e", walkKey:"w_namguro_garibong", label:"🚶 零工→加里峰 366m/5分" },
+  { day:"d2", mode:"rail", color:"#00A84D", pts:[[37.48530,126.88640],[37.49087,126.89369],[37.51419,126.89743],[37.55727,126.92382]], label:"🚇 2号线→弘大 18分" },
+  { day:"d2", mode:"rail", color:"#77C4A3", pts:[[37.55727,126.92382],[37.61,126.86],[37.76,126.77],[37.85445,126.78790]], label:"🚆 京义中央线直达汶山 55分 · ¥11" },
+
+  // Day 3
+  { day:"d3", mode:"bus",  color:"#10b981", pts:[[37.85445,126.78790],[37.88872,126.74772]], label:"🚕/058路 5分" },
+  { day:"d3", mode:"walk", color:"#22c55e", walkKey:"w_imjingang_walk", label:"🚶 走 730m · 9分" },
+  { day:"d3", mode:"rail", color:"#0090D2", pts:[[37.88950,126.74020],[37.85445,126.78790],[37.576,126.898],[37.5617,126.804],[37.4496,126.4521]], label:"🚆 京义中央线→DMC转AREX 1h50m · ¥25" }
+];
+
+const BANNERS = {
+  all: "<b>全新零折返 4 天路线（已按你的要求彻底重构）：</b>删掉福音教会、9号线早高峰、大峙洞干耗 6 小时和金浦两头跑！<b>绿实线=真实步行街道，彩色虚线=地铁/火车</b>；点上方 <b>🔍 街道级特写</b> 直接放大到 Zoom 17 看精确巷子与招工 4 个街角！",
+  d0: "<b>周六晚 12/26｜机场 → 平泽三里玻璃房精确巷区：</b>坐 8864 大巴直达平泽客运站，沿真实街道走 <b>565 米（7 分钟）</b> 进通北路32街玻璃房主巷（看 25 分钟），住平泽站旁睡 8 小时。",
+  d1: "<b>周日全天 12/27｜梨大 → 09:30西大门刑务所 → 景福宫(11:00换岗) → 光化门万人集会 → 明洞 → 汉南洞 → 九龙村 → 2号线一路向西(新林/文来/大林+汗蒸) → 睡南九老！</b>全线零干耗！",
+  d2: "<b>周一全天 12/28｜04:40 南九老零工(20分) → 加里峰早饭(10分) → 补觉/弘大 → 京义中央线 1 条线直达坡州汶山住朝韩边境！</b>不折返跑，下午在边境小镇松弛慢待。",
+  d3: "<b>周二白天 12/29（18:00 飞洛杉矶）｜临津阁 + 跨临津江和平缆车 + 格里夫斯营退役美军营 → 11:30 一条轨道经 DMC 转 AREX，13:45 稳到仁川机场取箱！</b>"
+};
+
+const EXTRA_POIS = [
+  // --- 🟣 平泽周边 ---
+  { id:"pt_tongbok", area:"pt", areaName:"🟣 平泽周边", color:"#c084fc", lat:36.99719, lon:127.08398,
+    name:"通北传统市场 & 辣味小吃巷", badge:"每天开 · 深夜有大排档",
+    meta:"平泽三里正北走 5 分钟（平泽站 1 号口 670m）",
+    desc:"1950年代建成的 600 摊大型地方老市场。菜摊开到 21:00，但市场入口的辣鸡爪/辣猪肉大排档巷开到深夜，周日早起顺脚走一圈很有烟火气。" },
+  { id:"pt_food", area:"pt", areaName:"🟣 平泽周边", color:"#c084fc", lat:36.99120, lon:127.08850,
+    name:"平泽站前老城美食酒馆街", badge:"开到凌晨 02–04 点",
+    meta:"8864 客运站出来走 2 分钟（平泽站正对面）",
+    desc:"烤肉、汤饭、关东煮摊、居酒屋扎堆。周六 21:45 下大巴正好在这儿花 20 分钟吃顿热晚饭，吃完走 300 米进三里。" },
+  { id:"pt_humphreys", area:"pt", areaName:"🟣 平泽周边", color:"#c084fc", lat:36.96150, lon:127.04320,
+    name:"汉弗莱斯营正门 · 安亭里罗德奥街", badge:"全天街区 · 周六夜热闹",
+    meta:"平泽站西南 11km（Uber 约 20 分钟 · ¥70）",
+    desc:"全球海外最大美军陆军基地正门外的“小美国街”（美式汉堡、德州烤肉、纹身店、美军酒吧），历史上曾是美军基地村，现已无玻璃房。" },
+  { id:"pt_osan", area:"pt", areaName:"🟣 平泽周边", color:"#c084fc", lat:37.07850, lon:127.05580,
+    name:"乌山空军基地 · 松炭新场购物街", badge:"8864大巴经停第1站",
+    meta:"平泽站正北 12km（8864 机场大巴必经松炭站）",
+    desc:"美军第七航空队基地正门外的美军商圈（著名松炭部队锅与美式汉堡街，同样已无玻璃房）。" },
+
+  // --- 🏙️ 首尔沿线与热门参考 ---
+  { id:"seoul_itaewon", area:"seoul", areaName:"🏙️ 首尔沿线与周边", color:"#f59e0b", lat:37.53450, lon:126.99437,
+    name:"梨泰院（美军酒吧街 / 万圣节巷）", badge:"全天街区",
+    meta:"6号线梨泰院站 · 就在汉南洞西边仅 1 站（步行 12 分钟）",
+    desc:"首尔老牌外国人与美军夜生活街区、多国餐厅与山坡酒吧，2022 万圣节惨案斜坡巷亦在此，离你周日去的汉南洞极近。" },
+  { id:"seoul_hbc", area:"seoul", areaName:"🏙️ 首尔沿线与周边", color:"#f59e0b", lat:37.54354, lon:126.98559,
+    name:"解放村（南山南麓旧坡道）", badge:"全天街区",
+    meta:"梨泰院西北上坡（绿莎坪站北走 10 分钟）",
+    desc:"朝鲜战争后北方逃难者聚居形成的半山老砖房斜坡街区，现在混杂着新兴市场咖啡店和仰看 N 首尔塔的绝佳视角。" },
+  { id:"seoul_namsan", area:"seoul", areaName:"🏙️ 首尔沿线与周边", color:"#f59e0b", lat:37.55127, lon:126.98828,
+    name:"N首尔塔（南山山顶全景）", badge:"每天 10:00–22:30",
+    meta:"明洞缆车 / 01A 路环保公交直达山顶",
+    desc:"首尔市中心制高点，俯瞰汉江南北与整座首尔盆地。就在明洞圣堂和解放村正上方。" },
+  { id:"seoul_namyeong", area:"seoul", areaName:"🏙️ 首尔沿线与周边", color:"#f59e0b", lat:37.54097, lon:126.97157,
+    name:"南营洞民主化运动纪念馆（旧对共分室）", badge:"周一闭馆 · 免费",
+    meta:"1号线南营站 1 号口走 3 分钟（梨泰院西边 2km）",
+    desc:"电影《1987》朴钟哲水刑拷问致死真实案发地，完整保留 5 楼 509 号窄窗审讯室与旋转铁梯。" },
+  { id:"seoul_yonsei", area:"seoul", areaName:"🏙️ 首尔沿线与周边", color:"#f59e0b", lat:37.56000, lon:126.93690,
+    name:"延世大学正门（1987李韩烈案发地）", badge:"校园全天开放",
+    meta:"2号线新村站 2/3 号口北走 7 分钟（梨大西侧）",
+    desc:"1987 年 6 月 9 日延世大学生李韩烈在此门外被催泪弹击中引爆六月抗争；校园本身百年石楼常春藤很美，完全开放。" },
+  { id:"seoul_cheongwadae", area:"seoul", areaName:"🏙️ 首尔沿线与周边", color:"#f59e0b", lat:37.58668, lon:126.97607,
+    name:"青瓦台（旧总统府）", badge:"周二闭馆",
+    meta:"紧贴景福宫最北门（神武门）马路正对面",
+    desc:"韩国历任总统官邸与办公地（背靠北岳山），如果你从景福宫一路走到最北端乾清宫出门就是青瓦台。" },
+  { id:"seoul_bukchon", area:"seoul", areaName:"🏙️ 首尔沿线与周边", color:"#f59e0b", lat:37.58260, lon:126.98300,
+    name:"北村韩屋村 & 仁寺洞", badge:"全天街区",
+    meta:"景福宫正东侧走 10 分钟（3号线安国站）",
+    desc:"朝鲜时代两班贵族留下的山坡传统韩屋群，和景福宫、光化门连成一片。" },
+  { id:"seoul_banpo", area:"seoul", areaName:"🏙️ 首尔沿线与周边", color:"#f59e0b", lat:37.50887, lon:126.99394,
+    name:"盘浦汉江公园（潜水桥 / 三光岛）", badge:"24小时免费开放",
+    meta:"3/7/9号线高速巴士客运站 8-1 号口走 12 分钟",
+    desc:"在 7 号线江南→大林/南九老的正顺路上（零换乘直达南九老）！看汉江夜景、冬日便利店煮拉面极佳。" },
+  { id:"seoul_daechi", area:"seoul", areaName:"🏙️ 首尔沿线与周边", color:"#f59e0b", lat:37.49945, lon:127.06326,
+    name:"大峙洞补习街（银马公寓十字路口）", badge:"22:00 放学奇观",
+    meta:"3号线大峙站 / 水仁盆唐线韩堤站 · 就在九龙村北边 2km",
+    desc:"全韩最卷的高考补习班一条街，每晚 22:00 政府强制熄灯瞬间数千学生涌出、数百辆豪车排长龙接送。" },
+  { id:"seoul_assembly", area:"seoul", areaName:"🏙️ 首尔沿线与周边", color:"#f59e0b", lat:37.52802, lon:126.91796,
+    name:"汝矣岛国会议事堂 & 纯福音教会", badge:"全天外观",
+    meta:"9号线国会议事堂站（南九老北边 5km）",
+    desc:"2024年12月戒严风波翻墙投票解除戒严的国会现场；东侧 500m 是全韩规模最大的巨型教堂“汝矣岛纯福音教会”。" },
+  { id:"seoul_yeongdeungpo", area:"seoul", areaName:"🏙️ 首尔沿线与周边", color:"#f59e0b", lat:37.51557, lon:126.90750,
+    name:"永登浦站前（首都圈残存老玻璃房+时代广场）", badge:"全天街区",
+    meta:"1号线永登浦站 · 就在文来洞/大林北边仅 1–2 站",
+    desc:"2026 年官方点名首尔市内唯一还没彻底拆平的老式站前红灯区紧挨着超级商场时代广场（但规模极小、已围挡大半）。" },
+  { id:"seoul_guro_spa", area:"seoul", areaName:"🏙️ 首尔沿线与周边", color:"#f59e0b", lat:37.50009, lon:126.88299,
+    name:"九老站汗蒸幕（Utopia / 海洋汗蒸）", badge:"24小时 · ¥70–75",
+    meta:"1号线九老站旁 · 距大林/南九老仅 1.8km（打车 5 分钟）",
+    desc:"离南九老零工市场最近的平价本地大澡堂汗蒸，周日晚泡汤蒸 1 小时极舒服。" },
+  { id:"seoul_dongmyo", area:"seoul", areaName:"🏙️ 首尔沿线与周边", color:"#f59e0b", lat:37.57351, lon:127.01743,
+    name:"东庙跳蚤市场（老头二手古董街）", badge:"周末白天最猛",
+    meta:"1/6号线东庙前站 3 号口",
+    desc:"首尔最野的旧衣服/旧电器/黑胶唱片地摊海洋，周末下午人山人海。" },
+  { id:"seoul_cheongnyangni", area:"seoul", areaName:"🏙️ 首尔沿线与周边", color:"#f59e0b", lat:37.58060, lon:127.04826,
+    name:"清凉里传统市场 & 银发茶房街", badge:"白天热闹",
+    meta:"1号线/京义中央线清凉里站",
+    desc:"旧清凉里 588 已彻底拆成摩天楼，但旁边药令市场、传统市场和地下老式银发舞厅/茶房仍是首尔东北最草根的截面。" },
+  { id:"seoul_seongsu", area:"seoul", areaName:"🏙️ 首尔沿线与周边", color:"#f59e0b", lat:37.54539, lon:127.05362,
+    name:"圣水洞（红砖旧工厂潮流街区）", badge:"每天 11:00–21:00",
+    meta:"2号线圣水站 3/4 号口",
+    desc:"首尔当下最火的潮流年轻街区，旧鞋厂/修车厂改成的买手店、快闪店与咖啡馆。" },
+
+  // --- 🔵 仁川港 & 京畿西 ---
+  { id:"ic_bwp", area:"incheon", areaName:"🔵 仁川港与京畿西", color:"#38bdf8", lat:37.44160, lon:126.45670,
+    name:"Best Western Premier 仁川机场酒店", badge:"距T1仅700m · 车程3分",
+    meta:"T1 1楼 14C 酒店班车到22:10 / 3楼免费AIRPORT 03到23:35 / Uber 3分≈¥55",
+    desc:"紧挨 T1 国际业务园区仅 700 米！深夜落地拎两个 32 寸大箱 3 分钟直达；入住时可问前台能否帮寄大箱到周二下午。" },
+  { id:"ic_hyatt", area:"incheon", areaName:"🔵 仁川港与京畿西", color:"#38bdf8", lat:37.43940, lon:126.45770,
+    name:"仁川君悦酒店 (Grand Hyatt Incheon)", badge:"距T1仅1.1km · 车程3分",
+    meta:"T1 3楼免费AIRPORT 03到23:35 / 深夜出租车 3–5分≈¥55",
+    desc:"T1 旁边最高端的大酒店，离航站楼仅 1.1 公里，设施极佳且礼宾部寄存大箱通常非常友好（入住时先确认周二取箱）。" },
+  { id:"ic_bupyeong", area:"incheon", areaName:"🔵 仁川港与京畿西", color:"#38bdf8", lat:37.49116, lon:126.72520,
+    name:"富平站地下商业迷宫（1,408家店）", badge:"周一照常开 · 10–22点",
+    meta:"1号线富平站（南九老坐 1 号线向西 28 分钟直达！）",
+    desc:"吉尼斯世界纪录最大单层地下商业迷宫，就在南九老去仁川港的 1 号线正中间，钻进去走 20 分钟像科幻末日地下避难所。" },
+  { id:"ic_freedom", area:"incheon", areaName:"🔵 仁川港与京畿西", color:"#38bdf8", lat:37.47577, lon:126.62155,
+    name:"仁川老港 & 自由公园（麦克阿瑟铜像）", badge:"全天开放 · 免费",
+    meta:"1号线终点仁川站（南九老一路向西 45 分钟直达）",
+    desc:"站在麦克阿瑟铜像下直接俯瞰整个仁川港巨型集装箱码头与 1950 仁川登陆海面！山脚就是 1883 清国/日本租界石阶分界线。" },
+  { id:"ic_yankee", area:"incheon", areaName:"🔵 仁川港与京畿西", color:"#38bdf8", lat:37.47513, lon:126.63306,
+    name:"东仁川站 & 洋基市场（旧美军黑市）", badge:"周一照常开",
+    meta:"1号线东仁川站（仁川站前 1 站）",
+    desc:"1950 年代美军军用罐头、军服流出的老牌美军物资市场，也是韩国部队锅饮食文化的起源地之一。" },
+  { id:"ic_wolmido", area:"incheon", areaName:"🔵 仁川港与京畿西", color:"#38bdf8", lat:37.47297, lon:126.60283,
+    name:"月尾岛海滨（1950 仁川登陆首登滩头）", badge:"全天开放",
+    meta:"仁川站乘 45/2 路公交 10 分钟或打车 5 分钟",
+    desc:"仁川登陆第一波美军抢滩点，冬天吹海风看仁川大桥、巨轮进港和老式海滨游乐场。" },
+  { id:"ic_songdo", area:"incheon", areaName:"🔵 仁川港与京畿西", color:"#38bdf8", lat:37.39609, lon:126.63428,
+    name:"松岛国际新城 & G-Tower 展望台", badge:"展望台周二–日开（周一休）",
+    meta:"仁川 1 号线中央公园站（填海未来主义玻璃城）",
+    desc:"全韩最科幻的填海规划新城，空旷笔直的摩天玻璃楼群 + 仁川跨海大桥视野，G-Tower 33 楼免费俯瞰全城。" },
+  { id:"ic_inspire", area:"incheon", areaName:"🔵 仁川港与京畿西", color:"#38bdf8", lat:37.46524, lon:126.38789,
+    name:"INSPIRE 150米极光穹顶", badge:"每天 08:00–24:00 · 免费",
+    meta:"距仁川机场仅 15 分钟（T1/T2 有免费接驳班车）",
+    desc:"整条 150 米长廊天花板全覆盖巨幕 LED，每整点/半点放 3 分钟巨鲸游过头顶大秀，飞前有富余时间顺脚极方便。" },
+  { id:"ic_gwangmyeong", area:"incheon", areaName:"🔵 仁川港与京畿西", color:"#38bdf8", lat:37.42550, lon:126.86550,
+    name:"光明洞窟（旧金矿改建）", badge:"周一闭馆",
+    meta:"KTX光明站附近（较偏，需转公交）",
+    desc:"日殖时期旧金矿改成的灯光艺术洞窟，偏景区主题公园风格。" },
+
+  // --- 🟢 坡州 & 朝韩边境全貌 ---
+  { id:"pz_tunnel3", area:"paju", areaName:"🟢 坡州与朝韩边境", color:"#10b981", lat:37.91756, lon:126.69053,
+    name:"第三隧道（1978 朝鲜南侵地道）", badge:"⚠️ 周一闭馆！周二 09:20 首班",
+    meta:"必须从临津阁售票处跟官方班车进（¥46 步行 / ¥61 单轨，带护照原件）",
+    desc:"距首尔仅 52 公里，地下 73 米花岗岩地道，韩方测算每小时可过 3 万全副武装士兵！周二 09:20 首班 3 小时团（12:20 回临津阁）。" },
+  { id:"pz_dora", area:"paju", areaName:"🟢 坡州与朝韩边境", color:"#10b981", lat:37.91008, lon:126.70552,
+    name:"都罗展望台（看双旗杆 & 朝鲜开城！）", badge:"⚠️ 周一闭馆！与第三隧道同团",
+    meta:"随临津阁 DMZ 和平观光 3 小时团一站式直达",
+    desc:"望远镜直看非军事区里大成洞 98 米韩国国旗杆 vs 对面机井洞 160 米朝鲜巨型旗杆 + 远眺开城工业园与松岳山！" },
+  { id:"pz_odusan", area:"paju", areaName:"🟢 坡州与朝韩边境", color:"#10b981", lat:37.77530, lon:126.67880,
+    name:"乌头山统一展望台（距朝鲜 2.1km）", badge:"⚠️ 周一闭馆",
+    meta:"临津阁西南 22km（打车 25 分钟），汉江与临津江交汇处",
+    desc:"不用报团就能直接买票进的望远镜展望台，隔江 2.1 公里直视朝鲜黄海道农田与村落。" },
+  { id:"pz_aegibong", area:"paju", areaName:"🟢 坡州与朝韩边境", color:"#10b981", lat:37.76890, lon:126.58200,
+    name:"金浦 · 爱妓峰和平生态公园（距朝鲜 1.4km）", badge:"✅ 周一照常开！需官网预约",
+    meta:"金浦西北端（距朝鲜仅 1.4 公里，有边境星巴克）",
+    desc:"周一（12/28）唯一不用去坡州也能超近距离看朝鲜的边境展望台，需提前在 aegibong.or.kr 预约。" },
+  { id:"pz_ganghwa", area:"paju", areaName:"🟢 坡州与朝韩边境", color:"#10b981", lat:37.82637, lon:126.43292,
+    name:"仁川 · 江华和平展望台", badge:"✅ 周一照常开",
+    meta:"仁川江华岛最北端（隔海 1.8km 看朝鲜开丰郡）",
+    desc:"仁川管辖内的边境展望台，周一照常开放，但公共交通较费时。" },
+  { id:"pz_geumchon", area:"paju", areaName:"🟢 坡州与朝韩边境", color:"#10b981", lat:37.76621, lon:126.77452,
+    name:"坡州 · 金村站（坡州老市区/市政府）", badge:"住宿备选",
+    meta:"京义中央线金村站 · 距临津阁 18km（打车 30 分钟）",
+    desc:"坡州传统老城中心，餐馆与老市场比汶山多，但第二天早上赶临津阁首班比住汶山多花 20 分钟。" },
+  { id:"pz_unjeong", area:"paju", areaName:"🟢 坡州与朝韩边境", color:"#10b981", lat:37.72585, lon:126.76673,
+    name:"坡州 · 运井站（坡州最大新城）", badge:"住宿备选",
+    meta:"京义中央线运井站 · 距汶山地铁 16 分钟",
+    desc:"高楼林立的现代新住宅区，酒店更新更干净，但离临津阁较远。" },
+  { id:"pz_bookcity", area:"paju", areaName:"🟢 坡州与朝韩边境", color:"#10b981", lat:37.70780, lon:126.68690,
+    name:"坡州出版城 & 智慧之林（24h书墙）", badge:"✅ 智慧之林全年无休免费",
+    meta:"坡州西南端文发洞（距金村/汶山打车 25–30 分钟）",
+    desc:"几十栋韩国建筑大师设计的极简出版社大楼连片，内有 24 小时免费开放的巨型挑高书墙“智慧之林”。" },
+  { id:"pz_yongjugol", area:"paju", areaName:"🟢 坡州与朝韩边境", color:"#10b981", lat:37.82537, lon:126.84843,
+    name:"坡州 · 延丰里龙珠谷（旧红灯区参考点）", badge:"强拆封控中 · 仅地理参考",
+    meta:"坡州邑延丰里（汶山东南 7km）",
+    desc:"与平泽三里同属全韩最后残存红灯区名单，2025–2026 年正遭坡州市强制行政拆迁与封锁，已去平泽三里则无需绕路。" }
+];
+
+let microLayer = L.layerGroup().addTo(map);
+let routeLayer = L.layerGroup().addTo(map);
+let poiLayer   = L.layerGroup().addTo(map);
+let stopMarkers = {};
+let poiMarkers  = {};
+let showPois    = true;
+let curView     = "all";
+
+function syncPoiToggleUI() {
+  const dBtn = document.getElementById('t-poi');
+  const mBtn = document.getElementById('m-poi-toggle');
+  if (dBtn) {
+    dBtn.textContent = showPois ? '📌 备选点：开' : '📌 备选点：关';
+    dBtn.classList.toggle('poi-on', showPois);
+  }
+  if (mBtn) {
+    mBtn.textContent = showPois ? '📌 备选:开' : '📌 备选:关';
+    mBtn.classList.toggle('on', showPois);
+  }
+}
+
+function togglePois() {
+  showPois = !showPois;
+  syncPoiToggleUI();
+  renderPois();
+}
+
+function popOpts() {
+  return { maxWidth: Math.min(280, window.innerWidth - 52) };
+}
+
+function renderPois() {
+  poiLayer.clearLayers();
+  poiMarkers = {};
+  if (!showPois && curView !== 'poi') return;
+
+  EXTRA_POIS.forEach(p => {
+    const pop = `
+      <div style="font-family:-apple-system,sans-serif;line-height:1.45;">
+        <div style="font-size:10.5px;font-weight:800;color:#b45309;">📌 备选参考 · ${p.areaName}</div>
+        <div style="font-size:13.5px;font-weight:800;color:#0f172a;margin:2px 0 4px;">${p.name}</div>
+        <div style="font-size:10.5px;font-weight:700;color:#92400e;background:#fef3c7;padding:2px 6px;border-radius:4px;display:inline-block;margin-bottom:4px;">${p.badge}</div>
+        <div style="font-size:11px;font-weight:700;color:#047857;background:#ecfdf5;padding:3px 6px;border-radius:4px;margin-bottom:5px;">📍 ${p.meta}</div>
+        <div style="font-size:11.5px;color:#334155;">${p.desc}</div>
+        ${navLinksHtml(p.lat, p.lon, p.name.split('（')[0])}
+      </div>`;
+
+    const mk = L.marker([p.lat, p.lon], {
+      icon: L.divIcon({
+        className: '',
+        html: `<div class="poi-diamond" style="background:${p.color}"></div>`,
+        iconSize: [14, 14], iconAnchor: [7, 7]
+      }),
+      zIndexOffset: curView === 'poi' ? 500 : -100
+    }).bindTooltip(`📌 ${p.name}`, { direction: 'top', offset: [0, -8] })
+      .bindPopup(pop, popOpts())
+      .addTo(poiLayer);
+
+    L.marker([p.lat, p.lon], {
+      interactive: false,
+      icon: L.divIcon({
+        className: '',
+        html: `<div class="poi-label" style="border-color:${p.color}">📌 ${p.name.split('（')[0]}</div>`,
+        iconSize: null, iconAnchor: [-10, 8]
+      })
+    }).addTo(poiLayer);
+
+    poiMarkers[p.id] = mk;
+  });
+  updateMicroLabelVisibility();
+}
+
+function zoomMicro(mk) {
+  const m = MICRO_ZONES[mk];
+  if (!m.days.includes(curView)) renderView('all');
+  if (isMobile()) setSheetState('peek');
+  map.flyTo(m.center, m.zoom, { duration: 0.65 });
+}
+
+function focusStop(k) {
+  const s = STOPS[k];
+  if (isMobile()) setSheetState('peek');
+  map.flyTo([s.lat, s.lon], 15, { duration: 0.6 });
+  setTimeout(() => { if (stopMarkers[k]) stopMarkers[k].openPopup(); }, 630);
+}
+
+function focusPoi(id) {
+  const p = EXTRA_POIS.find(x => x.id === id);
+  if (!p) return;
+  if (!showPois && curView !== 'poi') { showPois = true; syncPoiToggleUI(); renderPois(); }
+  if (isMobile()) setSheetState('peek');
+  map.flyTo([p.lat, p.lon], 14, { duration: 0.6 });
+  setTimeout(() => { if (poiMarkers[id]) poiMarkers[id].openPopup(); }, 630);
+}
+
+const VIEW_TITLES = {
+  all: "📋 全4天行程总览（点此展开列表）",
+  d0:  "🟣 周六晚 12/26 · 仁川→平泽/首尔",
+  d1:  "🟠 周日全天 12/27 · 首尔环线",
+  d2:  "🟡 周一全天 12/28 · 零工→边境",
+  d3:  "🟢 周二白天 12/29 · 边境→机场",
+  poi: "📌 全部 37 处备选/周边地标库"
+};
+
+function renderView(view) {
+  curView = view;
+  document.querySelectorAll('[data-view]').forEach(el => {
+    el.classList.toggle('active', el.getAttribute('data-view') === view);
+  });
+  const st = document.getElementById('mob-sheet-title');
+  if (st) st.textContent = VIEW_TITLES[view] || '行程列表';
+
+  microLayer.clearLayers();
+  routeLayer.clearLayers();
+  stopMarkers = {};
+
+  if (view === 'poi') {
+    EDGES.forEach(e => {
+      const pts = e.walkKey ? WALKS[e.walkKey].pts : e.pts;
+      L.polyline(pts, { color: e.color, weight: 2.5, opacity: 0.35, dashArray: '5, 6' }).addTo(routeLayer);
+    });
+    Object.values(STOPS).forEach(s => {
+      L.circleMarker([s.lat, s.lon], { radius: 4, fillColor: s.color, color: '#fff', weight: 1, fillOpacity: 0.55 })
+        .bindTooltip(`主线：${s.name}`, { direction: 'top' }).addTo(routeLayer);
+    });
+    if (!showPois) { showPois = true; syncPoiToggleUI(); }
+    renderPois();
+
+    const groups = [
+      { key: 'seoul',   title: '🏙️ 首尔沿线与周边（梨泰院 / 延世 / 盘浦 / 南营洞 / 青瓦台等）' },
+      { key: 'incheon', title: '🔵 仁川机场极近酒店 + 仁川港与京畿西（富平 / 自由公园 / 松岛等）' },
+      { key: 'pt',      title: '🟣 平泽周边（通北市场 / 美食街 / 两大美军基地）' },
+      { key: 'paju',    title: '🟢 坡州与朝韩边境（第三隧道 / 都罗展望台 / 爱妓峰 / 出版城等）' }
+    ];
+    let html = `<div class="day-banner"><b>📌 全部 ${EXTRA_POIS.length} 处备选 & 周边参考地标：</b>没排进主线但你随时想去就能秒找位置、看周一开不开门，还能一键拉起 Naver Map 导航！点任意卡片地图自动飞过去。</div>`;
+    groups.forEach(g => {
+      html += `<div class="section-head">${g.title}</div>`;
+      EXTRA_POIS.filter(p => p.area === g.key).forEach(p => {
+        const isWarn = p.badge.includes('闭馆') || p.badge.includes('封控');
+        const bg = isWarn ? 'rgba(239,68,68,0.22)' : 'rgba(16,185,129,0.20)';
+        const fg = isWarn ? '#fca5a5' : '#6ee7b7';
+        html += `
+          <div class="poi-card" style="border-left-color:${p.color}" onclick="focusPoi('${p.id}')">
+            <div class="ptop">
+              <span class="pname">◆ ${p.name}</span>
+              <span class="pbadge" style="background:${bg};color:${fg}">${p.badge}</span>
+            </div>
+            <div class="pmeta">📍 ${p.meta}</div>
+            <div class="pdesc">${p.desc}</div>
+            ${navLinksHtml(p.lat, p.lon, p.name.split('（')[0])}
+          </div>`;
+      });
+    });
+    document.getElementById('panel').innerHTML = html;
+    updateMicroLabelVisibility();
+    const bounds = EXTRA_POIS.map(p => [p.lat, p.lon]);
+    map.fitBounds(bounds, { padding: [45, 45], maxZoom: 11 });
+    if (isMobile()) setSheetState('half');
+    return;
+  }
+
+  // 1. Micro street polygons
+  Object.entries(MICRO_ZONES).forEach(([mk, m]) => {
+    if (!m.days.includes(view)) return;
+    L.polygon(m.poly, { color: m.color, weight: 2.5, fillColor: m.color, fillOpacity: 0.25 })
+      .bindPopup(`<b>${m.title}</b><br/><span style="font-size:12px">${m.sub}</span>`, popOpts())
+      .addTo(microLayer);
+
+    m.pins.forEach(p => {
+      L.circleMarker([p.lat, p.lon], { radius: 5, fillColor: p.color, color: '#fff', weight: 1.5, fillOpacity: 1 })
+        .bindPopup(`<b>${p.text}</b><br/><span style="font-size:12px">${p.sub}</span>`, popOpts())
+        .addTo(microLayer);
+
+      L.marker([p.lat, p.lon], {
+        icon: L.divIcon({
+          className: '',
+          html: `<div class="micro-label" style="border-color:${p.color}">${p.text}<small>${p.sub}</small></div>`,
+          iconSize: null, iconAnchor: [-8, 12]
+        })
+      }).addTo(microLayer);
+    });
+  });
+
+  // 2. Route Polylines
+  EDGES.forEach(e => {
+    if (view !== 'all' && e.day !== view) return;
+    const pts = e.walkKey ? WALKS[e.walkKey].pts : e.pts;
+    const isWalk = e.mode === 'walk';
+    L.polyline(pts, {
+      color: e.color, weight: isWalk ? 4.5 : 3.5, opacity: 0.95, dashArray: isWalk ? null : '8, 7'
+    }).addTo(routeLayer);
+
+    const mid = pts[Math.floor(pts.length / 2)];
+    if (!isMobile() && (view !== 'all' || !isWalk)) {
+      L.marker(mid, {
+        interactive: false,
+        icon: L.divIcon({
+          className: '',
+          html: `<div class="edge-tag" style="color:${isWalk?'#86efac':'#fde68a'};border:1px solid ${e.color}">${e.label}</div>`,
+          iconSize: null, iconAnchor: [45, 9]
+        })
+      }).addTo(routeLayer);
+    }
+  });
+
+  // 3. Stops & Cards
+  const stopKeys = Object.keys(STOPS).filter(k => view === 'all' || STOPS[k].day === view);
+  stopKeys.forEach((k, idx) => {
+    const s = STOPS[k];
+    const popupHtml = `
+      <div style="font-family:-apple-system,sans-serif;line-height:1.45;">
+        <div style="font-size:11px;font-weight:800;color:#2563eb;">${s.time} · ${s.dwell}</div>
+        <div style="font-size:13.5px;font-weight:800;color:#0f172a;margin:2px 0 4px;">${s.name}</div>
+        <div style="font-size:11px;font-weight:700;color:#047857;background:#ecfdf5;padding:3px 6px;border-radius:4px;margin-bottom:5px;">${s.station}</div>
+        <div style="font-size:11.5px;color:#334155;margin-bottom:5px;">${s.desc}</div>
+        <div style="font-size:11px;color:#92400e;background:#fef3c7;padding:4px 6px;border-radius:4px;">${s.tip}</div>
+        ${navLinksHtml(s.lat, s.lon, s.name.split('（')[0])}
+      </div>`;
+
+    if (view === 'all' || isMobile()) {
+      const mk = L.marker([s.lat, s.lon], {
+        icon: L.divIcon({
+          className: '',
+          html: `<div class="num-dot" style="background:${s.color}">${s.seq}</div>`,
+          iconSize: [24, 24], iconAnchor: [12, 12]
+        }),
+        zIndexOffset: 300
+      }).bindTooltip(`${s.time}｜${s.name}`, { direction: 'top', offset: [0, -10] })
+        .bindPopup(popupHtml, popOpts()).addTo(routeLayer);
+      stopMarkers[k] = mk;
+    } else {
+      const mk = L.circleMarker([s.lat, s.lon], {
+        radius: 7, fillColor: s.color, color: '#fff', weight: 2.5, fillOpacity: 1
+      }).bindPopup(popupHtml, popOpts()).addTo(routeLayer);
+      stopMarkers[k] = mk;
+
+      const shortStn = s.station.split('（')[0].slice(0, 22);
+      const ax = (idx % 2 === 0) ? -10 : 155;
+      L.marker([s.lat, s.lon], {
+        icon: L.divIcon({
+          className: '',
+          html: `<div class="stop-pin" style="border-left:4px solid ${s.color}"><span class="pt">${s.time} (${s.dwell})</span><span class="pn">${s.name}</span><span class="ps">${shortStn}</span></div>`,
+          iconSize: null, iconAnchor: [ax, 14]
+        })
+      }).bindPopup(popupHtml, popOpts()).addTo(routeLayer);
+    }
+  });
+
+  const dayHeads = {
+    d0: "12月26日（周六晚）· 仁川T1落地 → 平泽 / 首尔",
+    d1: "12月27日（周日全天）· 刑务所 → 景福宫 → 万人集会 → 九龙村 → 大林",
+    d2: "12月28日（周一全天）· 南九老零工 → 弘大/仁川/平泽 → 坡州边境",
+    d3: "12月29日（周二白天）· 临津阁 / 第三隧道 → 仁川机场起飞"
+  };
+  let html = `<div class="day-banner">${BANNERS[view]}</div>`;
+  let lastD = "";
+  stopKeys.forEach((k, i) => {
+    const s = STOPS[k];
+    if (view === 'all' && s.day !== lastD) {
+      lastD = s.day;
+      html += `<div class="section-head">${dayHeads[s.day]}</div>`;
+    }
+    html += `
+      <div class="stop-card" style="border-left-color:${s.color}" onclick="focusStop('${k}')">
+        <div class="row1">
+          <span class="time-tag">${s.time}</span>
+          <span class="dwell">⏱ ${s.dwell}</span>
+        </div>
+        <div class="title">${s.name}</div>
+        <div class="stn">${s.station}</div>
+        <div class="desc">${s.desc}</div>
+        <div class="tip">💡 ${s.tip}</div>
+        ${navLinksHtml(s.lat, s.lon, s.name.split('（')[0])}
+      </div>`;
+    if (s.legText && i < stopKeys.length - 1) {
+      const cls = s.legType === 'walk' ? 'leg-walk' : (s.legType === 'rail' ? 'leg-rail' : 'leg-bus');
+      html += `<div class="leg-pill ${cls}">${s.legText}</div>`;
+    }
+  });
+  document.getElementById('panel').innerHTML = html;
+
+  renderPois();
+  updateMicroLabelVisibility();
+
+  const bounds = stopKeys.map(k => [STOPS[k].lat, STOPS[k].lon]);
+  const pad = isMobile() ? [70, 50] : [55, 55];
+  map.fitBounds(bounds, { padding: pad, maxZoom: 13 });
+}
+
+function updateMicroLabelVisibility() {
+  const z = map.getZoom();
+  document.querySelectorAll('.micro-label').forEach(el => {
+    el.style.display = z >= 14 ? 'block' : 'none';
+  });
+  document.querySelectorAll('.poi-label').forEach(el => {
+    el.style.display = (z >= 13 || (curView === 'poi' && z >= 11)) ? 'block' : 'none';
+  });
+}
+map.on('zoomend', updateMicroLabelVisibility);
+window.addEventListener('resize', () => map.invalidateSize());
+
+renderView('all');
+</script>
+</body>
+</html>
