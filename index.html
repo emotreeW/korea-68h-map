@@ -72,6 +72,8 @@
   .tab-btn.active { background: #2563eb; border-color: #60a5fa; color: #fff; box-shadow: 0 2px 8px rgba(37,99,235,0.35); }
   .tab-btn.poi-tab { border-color: #b45309; background: #291c0a; color: #fde68a; }
   .tab-btn.poi-tab.active { background: #d97706; border-color: #fcd34d; color: #fff; }
+  .tab-btn.slice-tab { border-color: #e11d48; background: #3b0a1b; color: #fda4af; }
+  .tab-btn.slice-tab.active { background: #e11d48; border-color: #fda4af; color: #fff; box-shadow: 0 2px 8px rgba(225,29,72,0.45); }
   .tab-btn small { display: block; font-weight: 500; font-size: 9.5px; opacity: .88; margin-top: 1px; }
 
   .zoom-bar {
@@ -268,6 +270,8 @@
     .mpill.active { background: #2563eb; border-color: #93c5fd; color: #fff; }
     .mpill.poi { border-color: #d97706; color: #fde68a; background: rgba(45,28,8,0.94); }
     .mpill.poi.active { background: #d97706; border-color: #fef08a; color: #fff; }
+    .mpill.slice { border-color: #e11d48; color: #fda4af; background: rgba(59,10,27,0.94); }
+    .mpill.slice.active { background: #e11d48; border-color: #fecdd3; color: #fff; }
 
     .mpill-sm {
       flex: 0 0 auto; background: rgba(15,23,42,0.90); color: #fde68a;
@@ -332,6 +336,7 @@
   <div class="mob-top-bar">
     <div class="mob-scroll-row" id="mob-tabs">
       <button class="mpill active" data-view="all" onclick="renderView('all')">全3天</button>
+      <button class="mpill slice" data-view="slice" onclick="renderView('slice')">🔥 城市切片</button>
       <button class="mpill" data-view="d1" onclick="renderView('d1')">周日·首尔+集会</button>
       <button class="mpill" data-view="d2" onclick="renderView('d2')">周一·零工+平泽</button>
       <button class="mpill" data-view="d3" onclick="renderView('d3')">周二·仁川+飞美</button>
@@ -369,6 +374,7 @@
 
     <div class="tabs" id="desk-tabs">
       <button class="tab-btn active" data-view="all" onclick="renderView('all')">全3天<small>全线总览</small></button>
+      <button class="tab-btn slice-tab" data-view="slice" onclick="renderView('slice')">🔥 城市切片<small>6处瞎逛新点</small></button>
       <button class="tab-btn" data-view="d1" onclick="renderView('d1')">周日全天<small>首尔+政治集会</small></button>
       <button class="tab-btn" data-view="d2" onclick="renderView('d2')">周一全天<small>零工→平泽大兵营</small></button>
       <button class="tab-btn" data-view="d3" onclick="renderView('d3')">周二白天<small>仁川港→飞旧金山</small></button>
@@ -823,6 +829,32 @@ const BANNERS = {
 };
 
 const EXTRA_POIS = [
+  // --- 🔥 城市切片 · 零景区感瞎逛新点 ---
+  { id:"slice_daechi", area:"slice", areaName:"🔥 城市切片瞎逛", color:"#f43f5e", lat:37.49880, lon:127.06300,
+    name:"① 银马公寓 & 大峙洞补习街（九龙村北走 1.5km）", badge:"全天街区 · 零绕路",
+    meta:"3号线大峙站 / 水仁盆唐线韩堤站 · 就在九龙村正北 1.5km（步行 20 分钟）",
+    desc:"刚走出全首尔最后一片烧煤棚户区九龙村，过良才川直接扎进 1979 年造、老破大却卖两千万人民币一套的银马公寓，紧挨全韩最魔幻的内卷中心大峙洞补习班一条街。" },
+  { id:"slice_dongmyo", area:"slice", areaName:"🔥 城市切片瞎逛", color:"#f43f5e", lat:37.57351, lon:127.01743,
+    name:"② 东庙跳蚤市场（老头二手古董垃圾海）", badge:"周一照常开 · 白天热闹",
+    meta:"1/6号线东庙前站 3 号口出站即达",
+    desc:"几千个韩国底层老头在路边铺布倒腾旧皮鞋、旧电器、老军大衣与黑胶磁带的巨大野摊市场，完全零景区感。" },
+  { id:"slice_changsin", area:"slice", areaName:"🔥 城市切片瞎逛", color:"#f43f5e", lat:37.57680, lon:127.01350,
+    name:"③ 昌信洞山坡缝纫村（紧贴东庙北走 5 分钟）", badge:"周一工作日机器全开！",
+    meta:"1/6号线东庙前站 / 1/4号线东大门站北侧陡坡（창신길）",
+    desc:"全韩东大门服装的地下代工心脏！陡得吓人的窄巷里全是轰鸣的地下室缝纫作坊、扛着布卷飙车的摩托车和满墙电线，周一白天比周末更真实。" },
+  { id:"slice_noryangjin", area:"slice", areaName:"🔥 城市切片瞎逛", color:"#f43f5e", lat:37.51330, lon:126.94370,
+    name:"④ 鹭梁津考公村 · 杯饭街 & 考试院群", badge:"全天街区 · 1号线直达",
+    meta:"1/9号线鹭梁津站 3 号口（就在加山/南九老北边 6 站）",
+    desc:"一边是活鱼批发市场，过天桥就是全韩最集中的考公贫民窟：3 平米无窗考试院（고시원）群 + 5,000 韩元一碗的路边杯饭街，全是低头刷题的韩国底层年轻人。" },
+  { id:"slice_euljiro", area:"slice", areaName:"🔥 城市切片瞎逛", color:"#f43f5e", lat:37.56730, lon:126.99530,
+    name:"⑤ 乙支路三/四街机械五金巷 & 世运商街", badge:"周一工作日全开（周日多休）",
+    meta:"2/5号线乙支路4街站 / 2/3号线乙支路3街站之间",
+    desc:"1968 年粗野主义混凝土巨构世运商街 + 楼下密密麻麻车床、金属切割、氩弧焊、电路板维修作坊和头顶铁盘送饭的大妈，活着的 80 年代工业废土。" },
+  { id:"slice_seongnam", area:"slice", areaName:"🔥 城市切片瞎逛", color:"#f43f5e", lat:37.44550, lon:127.13650,
+    name:"⑥ 城南旧城山坡老城（太平/寿进洞 · 盗梦空间坡）", badge:"全天街区 · 往平泽东南顺路",
+    meta:"8号线寿进站 / 新兴站北侧山坡（距九龙村东南 7km）",
+    desc:"1970 年代首尔强拆贫民区把几十万穷人赶到山坡上自建的巨型贫民梯田老城，密密麻麻红砖老楼糊满 45 度陡坡（网称“城南盗梦空间”），隔河对着韩国硅谷板桥。" },
+
   // --- 🟣 平泽周边 ---
   { id:"pt_tongbok", area:"pt", areaName:"🟣 平泽周边", color:"#c084fc", lat:36.99719, lon:127.08398,
     name:"通北传统市场 & 辣味小吃巷", badge:"每天开 · 深夜有大排档",
@@ -874,10 +906,6 @@ const EXTRA_POIS = [
     name:"盘浦汉江公园（潜水桥 / 三光岛）", badge:"24小时免费开放",
     meta:"3/7/9号线高速巴士客运站 8-1 号口走 12 分钟",
     desc:"在 7 号线江南→大林/南九老的正顺路上（零换乘直达南九老）！看汉江夜景、冬日便利店煮拉面极佳。" },
-  { id:"seoul_daechi", area:"seoul", areaName:"🏙️ 首尔沿线与周边", color:"#f59e0b", lat:37.49945, lon:127.06326,
-    name:"大峙洞补习街（银马公寓十字路口）", badge:"22:00 放学奇观",
-    meta:"3号线大峙站 / 水仁盆唐线韩堤站 · 就在九龙村北边 2km",
-    desc:"全韩最卷的高考补习班一条街，每晚 22:00 政府强制熄灯瞬间数千学生涌出、数百辆豪车排长龙接送。" },
   { id:"seoul_assembly", area:"seoul", areaName:"🏙️ 首尔沿线与周边", color:"#f59e0b", lat:37.52802, lon:126.91796,
     name:"汝矣岛国会议事堂 & 纯福音教会", badge:"全天外观",
     meta:"9号线国会议事堂站（南九老北边 5km）",
@@ -890,10 +918,6 @@ const EXTRA_POIS = [
     name:"九老站汗蒸幕（Utopia / 海洋汗蒸）", badge:"24小时 · ¥70–75",
     meta:"1号线九老站旁 · 距大林/南九老仅 1.8km（打车 5 分钟）",
     desc:"离南九老零工市场最近的平价本地大澡堂汗蒸，周日晚泡汤蒸 1 小时极舒服。" },
-  { id:"seoul_dongmyo", area:"seoul", areaName:"🏙️ 首尔沿线与周边", color:"#f59e0b", lat:37.57351, lon:127.01743,
-    name:"东庙跳蚤市场（老头二手古董街）", badge:"周末白天最猛",
-    meta:"1/6号线东庙前站 3 号口",
-    desc:"首尔最野的旧衣服/旧电器/黑胶唱片地摊海洋，周末下午人山人海。" },
   { id:"seoul_cheongnyangni", area:"seoul", areaName:"🏙️ 首尔沿线与周边", color:"#f59e0b", lat:37.58060, lon:127.04826,
     name:"清凉里传统市场 & 银发茶房街", badge:"白天热闹",
     meta:"1号线/京义中央线清凉里站",
@@ -1079,11 +1103,12 @@ function focusPoi(id) {
 }
 
 const VIEW_TITLES = {
-  all: "📋 全3天行程总览（点此展开列表）",
-  d1:  "🟠 周日全天 12/27 · 首尔+政治双现场",
-  d2:  "🟡 周一全天 12/28 · 零工→国会→平泽",
-  d3:  "🔵 周二白天 12/29 · 仁川港→飞旧金山",
-  poi: "📌 备选/周边参考地标库"
+  all:   "📋 全3天行程总览（点此展开列表）",
+  slice: "🔥 城市切片瞎逛 · 6处新点 vs 你的必去锚点",
+  d1:    "🟠 周日全天 12/27 · 首尔+政治双现场",
+  d2:    "🟡 周一全天 12/28 · 零工→国会→平泽",
+  d3:    "🔵 周二白天 12/29 · 仁川港→飞旧金山",
+  poi:   "📌 备选/周边参考地标库"
 };
 
 function renderView(view) {
@@ -1098,6 +1123,107 @@ function renderView(view) {
   routeLayer.clearLayers();
   stopMarkers = {};
 
+  if (view === 'slice') {
+    poiLayer.clearLayers();
+    poiMarkers = {};
+
+    const anchors = [
+      { id:"anc_js", name:"🏨 今晚住处 · JS酒店（加里峰洞）", lat:37.47930, lon:126.88910, color:"#38bdf8",
+        sub:"南九老站南走12分 / 加山数码东走11分" },
+      { id:"anc_namguro", name:"⭐ 必去 · 南九老05:00零工早市", lat:37.48530, lon:126.88640, color:"#eab308",
+        sub:"明早05:00出发第一站（7号线南九老站）" },
+      { id:"anc_guryong", name:"⭐ 必去 · 九龙村最后78户棚户区", lat:37.47684, lon:127.06492, color:"#f97316",
+        sub:"周一必去核心 · 紧贴大峙洞补习街正南1.5km" },
+      { id:"anc_samri", name:"⭐ 必去 · 平泽三里（周一晚）", lat:36.99280, lon:127.08450, color:"#a855f7",
+        sub:"平泽站1号口走4分钟 · 往南70km" },
+      { id:"anc_humphreys", name:"⭐ 必去 · 汉弗莱斯营安静里（周二上午）", lat:36.96050, lon:127.04450, color:"#6366f1",
+        sub:"平泽站坐20路公交25分直达" }
+    ];
+
+    anchors.forEach(a => {
+      const pop = `<div style="font-family:-apple-system,sans-serif;line-height:1.45;">
+        <div style="font-size:11px;font-weight:800;color:${a.color};">你的空间坐标锚点</div>
+        <div style="font-size:13.5px;font-weight:800;color:#0f172a;margin:2px 0 4px;">${a.name}</div>
+        <div style="font-size:11.5px;color:#334155;">${a.sub}</div>
+        ${navLinksHtml(a.lat, a.lon, a.name)}
+      </div>`;
+      L.circleMarker([a.lat, a.lon], { radius: 8, fillColor: a.color, color: '#fff', weight: 2.5, fillOpacity: 1 })
+        .bindPopup(pop, popOpts()).addTo(routeLayer);
+      L.marker([a.lat, a.lon], {
+        interactive: false,
+        icon: L.divIcon({
+          className: '',
+          html: `<div class="stop-pin" style="border-left:4px solid ${a.color};padding:2px 6px;"><span class="pn" style="font-size:10.5px;">${a.name}</span></div>`,
+          iconSize: null, iconAnchor: [-10, 10]
+        })
+      }).addTo(routeLayer);
+    });
+
+    const slices = EXTRA_POIS.filter(p => p.area === 'slice');
+    slices.forEach((p, idx) => {
+      const pop = `
+        <div style="font-family:-apple-system,sans-serif;line-height:1.45;">
+          <div style="font-size:10.5px;font-weight:800;color:#e11d48;">🔥 城市切片瞎逛 · 新点</div>
+          <div style="font-size:13.5px;font-weight:800;color:#0f172a;margin:2px 0 4px;">${p.name}</div>
+          <div style="font-size:10.5px;font-weight:700;color:#9f1239;background:#ffe4e6;padding:2px 6px;border-radius:4px;display:inline-block;margin-bottom:4px;">${p.badge}</div>
+          <div style="font-size:11px;font-weight:700;color:#047857;background:#ecfdf5;padding:3px 6px;border-radius:4px;margin-bottom:5px;">📍 ${p.meta}</div>
+          <div style="font-size:11.5px;color:#334155;">${p.desc}</div>
+          ${navLinksHtml(p.lat, p.lon, p.name.split('（')[0])}
+        </div>`;
+      const mk = L.marker([p.lat, p.lon], {
+        icon: L.divIcon({
+          className: '',
+          html: `<div class="num-dot" style="background:#e11d48;width:26px;height:26px;font-size:12px;">${idx+1}</div>`,
+          iconSize: [26, 26], iconAnchor: [13, 13]
+        }),
+        zIndexOffset: 650
+      }).bindPopup(pop, popOpts()).addTo(poiLayer);
+
+      L.marker([p.lat, p.lon], {
+        interactive: false,
+        icon: L.divIcon({
+          className: '',
+          html: `<div class="stop-pin" style="border-left:4px solid #f43f5e;background:rgba(59,10,27,0.95);border-color:#fda4af;"><span class="pn" style="color:#fff;font-size:11px;">${p.name.split('（')[0]}</span></div>`,
+          iconSize: null, iconAnchor: [-16, 12]
+        }),
+        zIndexOffset: 640
+      }).addTo(poiLayer);
+
+      poiMarkers[p.id] = mk;
+    });
+
+    // Dashed guide line showing the super-clean Guryong -> Daechi walking fold
+    L.polyline([[37.47684, 127.06492], [37.49880, 127.06300]], {
+      color: '#f43f5e', weight: 3, dashArray: '5, 6', opacity: 0.9
+    }).addTo(routeLayer);
+
+    let html = `<div class="day-banner" style="background:linear-gradient(135deg,#3b0a1b,#1e1b4b);border-color:#be123c;"><b>🔥 6处零景区感「城市切片」瞎逛新点（红标 ①–⑥）：</b>同时标出你今晚的 <b>JS酒店 / 南九老早市 / 九龙村</b> 作为坐标参照（缩小地图往南即是平泽三里与汉弗莱斯营）。点任意卡片地图自动飞过去！</div>`;
+    html += `<div class="section-head" style="color:#fda4af;">🔥 6处硬核城市切片（周一全开 · 零门票）</div>`;
+    slices.forEach(p => {
+      html += `
+        <div class="poi-card" style="border-left-color:#f43f5e" onclick="focusPoi('${p.id}')">
+          <div class="ptop">
+            <span class="pname" style="color:#ffe4e6;">${p.name}</span>
+            <span class="pbadge" style="background:rgba(244,63,94,0.22);color:#fda4af">${p.badge}</span>
+          </div>
+          <div class="pmeta">📍 ${p.meta}</div>
+          <div class="pdesc">${p.desc}</div>
+          ${navLinksHtml(p.lat, p.lon, p.name.split('（')[0])}
+        </div>`;
+    });
+    document.getElementById('panel').innerHTML = html;
+
+    // Fit 首尔圈 + 城南 (all 6 slices + JS hotel + Guryong) cleanly
+    const bounds = [
+      ...slices.map(p => [p.lat, p.lon]),
+      [37.47930, 126.88910],
+      [37.47684, 127.06492]
+    ];
+    map.fitBounds(bounds, { padding: isMobile() ? [75, 55] : [60, 60], maxZoom: 12 });
+    if (isMobile()) setSheetState('peek');
+    return;
+  }
+
   if (view === 'poi') {
     EDGES.forEach(e => {
       const pts = e.walkKey ? WALKS[e.walkKey].pts : e.pts;
@@ -1111,6 +1237,7 @@ function renderView(view) {
     renderPois();
 
     const groups = [
+      { key: 'slice',   title: '🔥 城市切片瞎逛新点（大峙洞 / 东庙 / 昌信洞 / 鹭梁津 / 乙支路 / 城南山坡老城）' },
       { key: 'seoul',   title: '🏙️ 首尔沿线与周边（梨泰院 / 延世 / 盘浦 / 南营洞 / 青瓦台等）' },
       { key: 'incheon', title: '🔵 仁川机场极近酒店 + 仁川港与京畿西（富平 / 自由公园 / 松岛等）' },
       { key: 'pt',      title: '🟣 平泽周边（通北市场 / 美食街 / 两大美军基地）' },
@@ -1282,7 +1409,7 @@ function updateMicroLabelVisibility() {
 map.on('zoomend', updateMicroLabelVisibility);
 window.addEventListener('resize', () => map.invalidateSize());
 
-renderView('all');
+renderView(location.hash === '#slice' ? 'slice' : 'all');
 </script>
 </body>
 </html>
